@@ -46,7 +46,7 @@ jobs:
             echo "::endgroup::"
           done
       - uses: astral-sh/setup-uv@v7
-      - name: Plan postgres in a temp dir and assert on the JSON plan
+      - name: Plan every stack in a temp dir and assert on the JSON plan
         working-directory: api
         run: |
           uv sync --frozen

@@ -36,7 +36,7 @@ Without Docker:
 ```bash
 make install
 make test                     # unit tests, no Terraform needed
-make test-integration         # plans the postgres stack in a temp dir
+make test-integration         # plans every stack in a temp dir
 make plan                     # terraform plan for infra/stacks/postgres
 make dev-api                  # :8000
 make dev-ui                   # :3001

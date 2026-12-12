@@ -28,7 +28,7 @@ dev-ui: ## Run the UI dev server on :3001
 test: ## Unit tests (no terraform needed)
 	cd api && uv run pytest -m "not integration"
 
-test-integration: ## Plan the postgres stack in a temp dir (needs terraform)
+test-integration: ## Plan every stack in a temp dir (needs terraform)
 	cd api && uv run pytest -m integration
 
 lint: ## Lint and format-check everything

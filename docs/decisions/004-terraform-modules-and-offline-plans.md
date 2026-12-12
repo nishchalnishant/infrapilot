@@ -19,6 +19,6 @@ The agent fills typed fields; it never writes Terraform (CLAUDE.md section 4). S
 - **Terragrunt.** Useful at scale for DRY backends; overkill for eight modules and local state.
 
 ## Consequences
-- The integration test (`api/tests/test_postgres_plan.py`) copies `infra/` into a temp dir, plans, and asserts on the JSON. That is the prototype of the milestone 2 `terraform_plan` node.
+- The integration test (now `api/tests/test_stack_plans.py`) copies `infra/` into a temp dir, plans, and asserts on the JSON. That is the prototype of the milestone 2 `terraform_plan` node.
 - Data sources (e.g. looking up a default VPC) would force API calls during plan. Avoid them in modules, or accept that those plans need LocalStack.
 - State is local and lives in the per-request sandbox for now. A remote backend is out of scope.
