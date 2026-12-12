@@ -1,0 +1,57 @@
+.DEFAULT_GOAL := help
+SHELL := /bin/bash
+
+LANGFUSE_VERSION ?= v3.227.1
+LANGFUSE_DIR := observability/langfuse
+STACK ?= postgres
+
+help: ## List targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
+
+install: ## Install API and UI dependencies
+	cd api && uv sync
+	cd ui && npm ci
+
+up: ## Start LocalStack, API and UI (needs LOCALSTACK_AUTH_TOKEN in .env)
+	docker compose up --build -d
+	@echo "UI: http://localhost:3001  API: http://localhost:8000/ready"
+
+down: ## Stop the stack
+	docker compose down
+
+dev-api: ## Run the API with reload on :8000
+	cd api && uv run uvicorn infrapilot.main:app --reload --port 8000
+
+dev-ui: ## Run the UI dev server on :3001
+	cd ui && npm run dev
+
+test: ## Unit tests (no terraform needed)
+	cd api && uv run pytest -m "not integration"
+
+test-integration: ## Plan the postgres stack in a temp dir (needs terraform)
+	cd api && uv run pytest -m integration
+
+lint: ## Lint and format-check everything
+	cd api && uv run ruff check . && uv run ruff format --check .
+	terraform fmt -check -recursive infra
+	cd ui && npm run typecheck
+
+fmt: ## Auto-format Python and Terraform
+	cd api && uv run ruff format . && uv run ruff check --fix .
+	terraform fmt -recursive infra
+
+plan: ## terraform plan for STACK (default postgres) with its example tfvars
+	cd infra/stacks/$(STACK) && terraform init -input=false && \
+		terraform plan -input=false -var-file=example.tfvars.json
+
+langfuse-up: ## Start self-hosted Langfuse on :3000 from its upstream compose file
+	mkdir -p $(LANGFUSE_DIR)
+	curl -fsSL https://raw.githubusercontent.com/langfuse/langfuse/$(LANGFUSE_VERSION)/docker-compose.yml \
+		-o $(LANGFUSE_DIR)/docker-compose.yml
+	docker compose -p langfuse -f $(LANGFUSE_DIR)/docker-compose.yml up -d
+	@echo "Langfuse: http://localhost:3000"
+
+langfuse-down: ## Stop Langfuse
+	docker compose -p langfuse -f $(LANGFUSE_DIR)/docker-compose.yml down
+
+.PHONY: help install up down dev-api dev-ui test test-integration lint fmt plan langfuse-up langfuse-down

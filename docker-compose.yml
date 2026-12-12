@@ -1,0 +1,43 @@
+# InfraPilot local stack: API, UI and LocalStack.
+# Langfuse runs as its own compose project (see `make langfuse-up` and ADR 005).
+
+services:
+  localstack:
+    # Since March 2026 this image needs a free auth token (ADR 003).
+    image: ${LOCALSTACK_IMAGE:-localstack/localstack:latest}
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./api
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      INFRAPILOT_LOCALSTACK_URL: http://localstack:4566
+    depends_on:
+      localstack:
+        condition: service_healthy
+    healthcheck:
+      # python:slim has no curl, so use the interpreter we already ship.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ui:
+    build: ./ui
+    # Host port 3001, because Langfuse takes 3000.
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
