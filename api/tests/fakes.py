@@ -2,10 +2,14 @@ from typing import Any
 
 
 class FakeLLM:
-    """Returns canned JSON and records every call. Satisfies llm.LLMClient."""
+    """Returns canned JSON and records every call. Satisfies llm.LLMClient.
 
-    def __init__(self, response: dict[str, Any] | None = None) -> None:
-        self.response = response or {}
+    Pass a list to answer successive calls in turn (the last one repeats), e.g. a
+    first extraction missing a field and a second one after the clarifying answer.
+    """
+
+    def __init__(self, response: dict[str, Any] | list[dict[str, Any]] | None = None) -> None:
+        self.responses = response if isinstance(response, list) else [response or {}]
         self.calls: list[dict[str, Any]] = []
 
     def complete_json(
@@ -14,7 +18,7 @@ class FakeLLM:
         self.calls.append(
             {"system": system, "user": user, "schema": schema, "schema_name": schema_name}
         )
-        return self.response
+        return self.responses[min(len(self.calls), len(self.responses)) - 1]
 
 
 class FakeRunner:

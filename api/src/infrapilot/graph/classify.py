@@ -34,7 +34,12 @@ def score(text: str) -> tuple[ResourceType | None, float]:
 
 
 def classify(state: GraphState) -> GraphState:
-    resource_type, confidence = score(state["request"])
+    # After "which resource did you mean?", the answer is the best signal: the original
+    # request is ambiguous by definition, so re-scoring it would just loop.
+    answers = state.get("answers", [])
+    resource_type, confidence = score(answers[-1]) if answers else (None, 0.0)
+    if confidence < CONFIDENT:
+        resource_type, confidence = score(state["request"])
     if resource_type is None:
         supported = ", ".join(rt.value for rt in ResourceType)
         return {
@@ -43,4 +48,6 @@ def classify(state: GraphState) -> GraphState:
             "outcome": Outcome.REJECT,
             "reason": f"Unsupported request. I can create: {supported}.",
         }
+    # Low confidence is not an outcome: the router compares it to the configured
+    # threshold and sends the run to clarify.
     return {"resource_type": resource_type, "confidence": confidence}

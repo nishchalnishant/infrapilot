@@ -14,7 +14,8 @@
 ## Next (M2 plan, agreed with Nis)
 1. ~~Graph state, classify, extract_slots~~ done.
 - Step 3 (uncommitted): validate, policy_check, render_tfvars, terraform_plan nodes wired into build.py; TerraformRunner (per-request workdir, timeout, saved plan.bin); ADRs 012-013. `policy.py` has a ROUGH DRAFT by Claude at Nis's request: Nis to review/rewrite and defend it. 91 unit + 4 integration tests pass (integration ~2 min, provider downloads).
-- Next: step 4 = clarify + await_approval interrupts, SQLite checkpointer, restart-resume test, apply stub.
+- Step 4 (done, uncommitted at time of writing): `graph/human.py` (clarify with templated questions, MAX_QUESTIONS=3; await_approval fails closed), `graph/checkpoint.py` (SqliteSaver + msgpack allow-list for state enums), routing in `build.py` (low confidence / validate problems -> clarify -> classify or extract_slots; plan -> await_approval unless error). Apply deferred to M3. ADR 014. Gotcha: `Command(resume=None)` and `{}` count as "no resume".
+- Next: step 5 = FastAPI `POST /requests`, `/requests/{id}/answer`, `/requests/{id}/approve` on the SQLite checkpointer; then step 6 = interview questions + docs/milestones.md.
 3. `clarify` + `await_approval` interrupts, SQLite checkpointer (ADR), restart-resume test.
 4. FastAPI endpoints: POST /requests, /requests/{id}/answer, /requests/{id}/approve.
 5. Injection test, 5 interview questions, update docs/milestones.md.

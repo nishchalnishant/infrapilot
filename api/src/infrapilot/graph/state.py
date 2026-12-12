@@ -52,5 +52,10 @@ class GraphState(TypedDict, total=False):
     workdir: str
     plan: dict[str, Any]
 
-    outcome: Outcome
-    reason: str
+    # Set by await_approval from the human's decision. Fail closed: anything but an
+    # explicit approval is a rejection.
+    approval: Literal["approved", "rejected"]
+
+    # None while the run is still going; clarify clears it after an answer.
+    outcome: Outcome | None
+    reason: str | None

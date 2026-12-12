@@ -26,4 +26,8 @@ crash.log
 # Langfuse upstream compose is downloaded, not vendored (ADR 005)
 observability/langfuse/
 
+# Local runtime data (LangGraph checkpoints)
+.data/
+*.sqlite
+
 .DS_Store
