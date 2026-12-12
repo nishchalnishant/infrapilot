@@ -10,6 +10,10 @@ class Settings(BaseSettings):
 
     localstack_url: str = "http://localhost:4566"
     terraform_bin: str = "terraform"
+    terraform_timeout_s: float = 300.0
+    # Shared provider cache so each request's `init` doesn't re-download the AWS
+    # provider (~100 MB). Unset = no cache.
+    terraform_plugin_cache_dir: str | None = None
     # Every external call gets a timeout (see CLAUDE.md, safety requirements).
     health_check_timeout_s: float = 2.0
 

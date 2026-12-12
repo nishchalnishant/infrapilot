@@ -1,0 +1,103 @@
+"""Runs `terraform init/plan/show -json` for one stack in an isolated directory.
+
+Each request gets its own copy of infra/ so concurrent requests can't share state
+or tfvars, and the saved plan file stays next to the code it was made from (apply
+in milestone 3 applies exactly that plan, not a fresh one).
+"""
+
+import json
+import os
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+INFRA_DIR = REPO_ROOT / "infra"
+
+
+class TerraformError(RuntimeError):
+    pass
+
+
+@dataclass(frozen=True)
+class PlanSummary:
+    add: int
+    change: int
+    destroy: int
+    resources: list[dict[str, Any]]  # {"address", "type", "actions"} per non-no-op change
+
+
+def summarise_plan(plan_json: dict[str, Any]) -> PlanSummary:
+    """Count changes the way `terraform plan` prints them. A replace counts as add + destroy."""
+    add = change = destroy = 0
+    resources = []
+    for rc in plan_json.get("resource_changes", []):
+        actions = rc["change"]["actions"]
+        if actions in (["no-op"], ["read"]):
+            continue
+        add += "create" in actions
+        destroy += "delete" in actions
+        change += actions == ["update"]
+        resources.append({"address": rc["address"], "type": rc["type"], "actions": actions})
+    return PlanSummary(add, change, destroy, resources)
+
+
+class PlanRunner(Protocol):
+    def plan(self, stack: str, tfvars: dict[str, Any], workdir: Path) -> PlanSummary: ...
+
+
+class TerraformRunner:
+    def __init__(
+        self,
+        terraform_bin: str = "terraform",
+        timeout_s: float = 300.0,
+        plugin_cache_dir: str | None = None,
+        infra_dir: Path = INFRA_DIR,
+    ) -> None:
+        self.terraform_bin = terraform_bin
+        self.timeout_s = timeout_s
+        self.plugin_cache_dir = plugin_cache_dir
+        self.infra_dir = infra_dir
+
+    def _run(self, args: list[str], cwd: Path) -> str:
+        env = {**os.environ, "TF_IN_AUTOMATION": "1"}
+        if self.plugin_cache_dir:
+            Path(self.plugin_cache_dir).mkdir(parents=True, exist_ok=True)
+            env["TF_PLUGIN_CACHE_DIR"] = self.plugin_cache_dir
+        try:
+            proc = subprocess.run(  # noqa: S603 - argv list, no shell; binary comes from settings
+                [self.terraform_bin, *args],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=self.timeout_s,
+            )
+        except subprocess.TimeoutExpired as e:
+            raise TerraformError(f"terraform {args[0]} timed out after {self.timeout_s}s") from e
+        except FileNotFoundError as e:
+            raise TerraformError(f"terraform binary not found: {self.terraform_bin}") from e
+        if proc.returncode != 0:
+            raise TerraformError(f"terraform {args[0]} failed:\n{proc.stderr[-2000:]}")
+        return proc.stdout
+
+    def plan(self, stack: str, tfvars: dict[str, Any], workdir: Path) -> PlanSummary:
+        return summarise_plan(self.plan_json(stack, tfvars, workdir))
+
+    def plan_json(self, stack: str, tfvars: dict[str, Any], workdir: Path) -> dict[str, Any]:
+        infra = workdir / "infra"
+        shutil.copytree(
+            self.infra_dir,
+            infra,
+            ignore=shutil.ignore_patterns(".terraform", "*.tfstate*", "plan.bin"),
+        )
+        stack_dir = infra / "stacks" / stack
+        if not stack_dir.is_dir():
+            raise TerraformError(f"no stack named {stack!r}")
+        (stack_dir / "terraform.tfvars.json").write_text(json.dumps(tfvars, indent=2))
+        flags = ["-input=false", "-no-color"]
+        self._run(["init", *flags], stack_dir)
+        self._run(["plan", *flags, "-out=plan.bin"], stack_dir)
+        return json.loads(self._run(["show", "-json", "plan.bin"], stack_dir))

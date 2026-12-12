@@ -13,7 +13,8 @@
 
 ## Next (M2 plan, agreed with Nis)
 1. ~~Graph state, classify, extract_slots~~ done.
-2. `validate`, `policy_check` (**Nis writes `policy.py`**: give him the interface `check(resource) -> list[Violation]` and failing tests; rules: no public, no large in staging, required tags), `render_tfvars`, `terraform_plan` (from `_plan` in test_stack_plans.py).
+- Step 3 (uncommitted): validate, policy_check, render_tfvars, terraform_plan nodes wired into build.py; TerraformRunner (per-request workdir, timeout, saved plan.bin); ADRs 012-013. `policy.py` has a ROUGH DRAFT by Claude at Nis's request: Nis to review/rewrite and defend it. 91 unit + 4 integration tests pass (integration ~2 min, provider downloads).
+- Next: step 4 = clarify + await_approval interrupts, SQLite checkpointer, restart-resume test, apply stub.
 3. `clarify` + `await_approval` interrupts, SQLite checkpointer (ADR), restart-resume test.
 4. FastAPI endpoints: POST /requests, /requests/{id}/answer, /requests/{id}/approve.
 5. Injection test, 5 interview questions, update docs/milestones.md.

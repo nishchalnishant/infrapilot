@@ -6,7 +6,7 @@ plain dicts of strings/bools, not as Pydantic objects with enums.
 """
 
 from enum import StrEnum
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from infrapilot.resources import ResourceType
 
@@ -17,6 +17,15 @@ class Outcome(StrEnum):
     PLAN = "plan"
     CLARIFY = "clarify"
     REJECT = "reject"
+    ERROR = "error"  # infrastructure failure (Terraform crashed, timed out), not a user problem
+
+
+class Problem(TypedDict):
+    """A field the strict model rejected. clarify turns the first one into a question."""
+
+    field: str
+    kind: Literal["missing", "invalid"]
+    message: str
 
 
 class GraphState(TypedDict, total=False):
@@ -29,6 +38,19 @@ class GraphState(TypedDict, total=False):
 
     # Raw, unvalidated fields from the LLM. Nulls already dropped.
     slots: dict[str, Any]
+
+    # Set by validate: problems if the strict model rejected the slots, else the
+    # validated request (defaults filled in) as plain JSON.
+    problems: list[Problem]
+    resource: dict[str, Any]
+
+    # Set by policy_check: dataclasses.asdict(Violation) for each broken rule.
+    violations: list[dict[str, str]]
+
+    # Set by render_tfvars / terraform_plan.
+    tfvars: dict[str, Any]
+    workdir: str
+    plan: dict[str, Any]
 
     outcome: Outcome
     reason: str
