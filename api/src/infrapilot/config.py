@@ -13,6 +13,14 @@ class Settings(BaseSettings):
     # Every external call gets a timeout (see CLAUDE.md, safety requirements).
     health_check_timeout_s: float = 2.0
 
+    # LLM access goes through LiteLLM, so the model is just a string (ADR 010).
+    llm_model: str = "gemini/gemini-flash-lite-latest"
+    llm_timeout_s: float = 20.0
+    llm_num_retries: int = 2
+
+    # Below this classifier confidence the graph asks the user instead of guessing.
+    classify_threshold: float = 0.7
+
 
 @lru_cache
 def get_settings() -> Settings:
