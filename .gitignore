@@ -1,0 +1,29 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+plan.bin
+terraform.tfvars.json
+crash.log
+
+# Langfuse upstream compose is downloaded, not vendored (ADR 005)
+observability/langfuse/
+
+.DS_Store
