@@ -71,7 +71,7 @@ langfuse-up: ## Start self-hosted Langfuse on :3000 from its upstream compose fi
 langfuse-down: ## Stop Langfuse
 	docker compose -p langfuse -f $(LANGFUSE_DIR)/docker-compose.yml down
 
-.PHONY: eval-model help install up down dev-api dev-ui test test-e2e test-integration lint fmt plan langfuse-up langfuse-down ml-install data train export eval-intent eval-intent-llm test-ml
+.PHONY: fetch-model eval-model help install up down dev-api dev-ui test test-e2e test-integration lint fmt plan langfuse-up langfuse-down ml-install data train export eval-intent eval-intent-llm test-ml
 
 ml-install: ## Install the ML environment (torch, transformers; kept out of the API)
 	cd ml && uv sync
@@ -81,6 +81,9 @@ data: ## Rebuild the intent dataset and its 80/20 split (deterministic)
 
 train: ## Fine-tune DistilBERT on ml/data/train.jsonl -> ml/artifacts/distilbert-intent
 	cd ml && uv run python train.py
+
+fetch-model: ## Download the published intent model (ONNX) into ml/artifacts/intent-onnx
+	scripts/fetch_model.sh
 
 export: ## Export to ONNX -> ml/artifacts/intent-onnx (the API loads this if present)
 	cd ml && uv run python export.py

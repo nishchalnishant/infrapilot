@@ -22,11 +22,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uv sync --frozen
+      - uses: actions/cache@v5
+        with:
+          path: ml/artifacts/intent-onnx
+          key: intent-model-v1
+      - run: ../scripts/fetch_model.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: uv sync --frozen --extra intent
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -m "not integration"
       - run: uv run python -m infrapilot.evals.run --mode offline
+      - run: uv run python -m infrapilot.evals.run --mode offline --classifier model
 
   terraform:
     name: Terraform (fmt + validate + plan)

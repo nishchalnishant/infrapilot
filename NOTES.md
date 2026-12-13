@@ -1,9 +1,16 @@
 # Notes for the next session
 
+## 2026-12-13: Intent model published (ADR 038)
+- Retrained (seed 13): val macro F1 0.9353, test acc 0.988 / macro F1 0.990. Same as the published run.
+- Release `intent-model-v1`: `intent-onnx.tar.gz` + `.sha256`. `make fetch-model` (scripts/fetch_model.sh) downloads, checks and unpacks it.
+- CI API job: caches the model, fetches it on a miss, `uv sync --extra intent`. The real-model test runs, and the offline gate runs with the stub and with `--classifier model`.
+- Also merged: MIT LICENSE (PR #3) and repo topics. The repo is still private per gh; Nis flips it.
+- Next from the review list: live eval with the fine-tuned model, a scheduled live eval workflow, Langfuse trace name and classify span, then the redis/queue modules and a LocalStack s3 apply.
+
 ## 2026-12-13: M4 follow-up, classifier now beats the stub on `make eval-model`
 - Added label `ambiguous` (10 labels; ADR 020 addendum): model says ambiguous -> `make_classify` returns confidence 0.0 -> graph clarifies the type. Added unsupported engines/actions and vague-but-clear paraphrases to the seeds; dataset builder drops any eval-suite text, `ml/tests/test_data.py` checks it.
 - Numbers: test split (240) acc 0.988 / F1 0.990; `make eval-model` intent 0.9703 (was 0.9059, stub 0.9455), outcome 0.9802, fields 0.9935, 6 mismatching cases (stub 11), p95 65 ms.
-- CI/default stay on the stub (ONNX 268 MB, git-ignored). Thresholds not raised for that reason.
+- CI/default stay on the stub (ONNX 268 MB, git-ignored). Thresholds not raised for that reason. (Superseded by ADR 038: CI now also gates the model.)
 
 ## 2026-12-13: Milestone 4 done (intent classifier), agent-written, Nis to review
 - `ml/` is a separate uv project (torch etc.). `make ml-install data train export eval-intent`. Weights in `ml/artifacts/` (git-ignored, 268 MB ONNX).
