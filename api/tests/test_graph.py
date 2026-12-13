@@ -162,7 +162,8 @@ def test_paused_request_survives_a_restart(tmp_path):
     assert final["approval"] == "approved"
     # Enums came back as enums, not strings, through the SQLite round trip.
     assert final["resource_type"] is ResourceType.POSTGRES
-    assert final["outcome"] is Outcome.PLAN
+    # Approved, but postgres can't be applied on LocalStack's free tier (ADR 016).
+    assert final["outcome"] is Outcome.ERROR
     # Nothing upstream re-ran: no new extraction, no second terraform plan.
     assert after.llm.calls == [] and after.runner.calls == []
 
