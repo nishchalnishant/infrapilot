@@ -31,3 +31,6 @@ observability/langfuse/
 *.sqlite
 
 .DS_Store
+
+# ML: model weights and the ml venv are reproduced with `make train export` (ADR 021)
+ml/artifacts/
