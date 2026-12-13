@@ -63,3 +63,10 @@
 - Tests: concurrent approve (one 200, one 409, runner once), error mapping, crash-in-node resume without re-running earlier nodes, chaos fallback. 134 unit tests pass.
 - ADRs 028-031. In-process lock is single-worker only (see 030).
 - Next: M3 should return the request id before invoking (a crashed create is an orphan), surface `last_model` in traces (M6), and show `failed` + retry in the UI.
+
+## 2026-12-13: Milestone 8 (polish) done
+- README rewritten (Mermaid diagram, ADR index 001-036, classifier and eval tables, limits, next steps). `docs/demo.gif` is a TODO, not recorded.
+- CI: new `e2e` job (Playwright, cached browsers); ADR 036. `ui` job already did typecheck + build.
+- UI: Retry button on failed requests (`ui/app/page.tsx`), second Playwright test mocks `/requests/req-1/retry`.
+- `docs/interview-prep.md` holds all learning-check questions with model answers and the agent-written parts to review.
+- Pending: LLM baseline row, live LLM runs, demo GIF, live Langfuse check, Nis's reviews. `cache@v5`/`upload-artifact@v5` action versions in ci.yml are unverified on a real runner.

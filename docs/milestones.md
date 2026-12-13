@@ -18,7 +18,7 @@
 4. Why read the plan with `terraform show -json` instead of parsing `terraform plan` stdout? What's in `resource_changes[].change.actions` for a replace?
 5. The integration test copies all of `infra/` into a temp dir before planning. What concurrency and security problems does that prevent once many users submit requests at once, and what does it not protect against?
 
-## 2. Graph without ML (built; learning check pending)
+## 2. Graph without ML ✅ (agent-assisted; questions in docs/interview-prep.md)
 
 Before starting: Claude explains the plan and waits for a go-ahead. Expected pieces: resource-type Pydantic models, a keyword stub classifier, slot extraction with structured output, validation, policy rules, tfvars renderer, a `terraform_plan` node built from the integration test, an approval interrupt with SQLite checkpoints, and unit tests per node.
 
@@ -102,3 +102,17 @@ Interview questions (easy to hard):
 
 ### M4 follow-up (2026-12-13)
 Added the `ambiguous` label plus unsupported engine/action seeds, retrained. Test split acc 0.988 / macro F1 0.990; `make eval-model` intent accuracy 0.906 -> 0.970 (stub 0.9455), correct-outcome 0.955 -> 0.980. Extra question for Nis: why is an explicit `ambiguous` class more reliable than a softmax-confidence threshold for triggering a clarifying question?
+
+## 8. Polish ✅
+
+**Built**
+- README rewritten per CLAUDE.md section 11: Mermaid architecture, ADR index with reasons, classifier and eval tables from the repo's own results files, known limits, next steps. The demo GIF is a marked TODO (`docs/demo.gif` does not exist).
+- CI `e2e` job runs the Playwright test with a cached browser install (ADR 036).
+- UI retry button for `failed` requests (calls `POST /requests/{id}/retry`), covered by a second Playwright test.
+- `docs/interview-prep.md`: all milestone questions with model answers, plus the list of agent-written [I write it] parts to review.
+
+**Pending a key or a manual step**
+- LLM-only classifier baseline row (needs an API key); live LLM eval and judge run.
+- Record the demo GIF.
+- Verify OTLP export against a live Langfuse.
+- Nis's reviews: `policy.py`, judge prompt, `ml/train.py`, `ui/lib/useEventStream.ts`; answers to the learning checks.

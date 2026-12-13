@@ -13,6 +13,7 @@ export default function Chat() {
   const [view, setView] = useState<RequestView | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
 
   const { start, abort, running, error } = useEventStream((e: StreamEvent) => {
     if (e.event === "node_started") {
@@ -54,6 +55,26 @@ export default function Chat() {
     if (requestId) {
       // Aborting stops the stream; this also records the cancel and removes the workdir.
       await fetch(`${API_URL}/requests/${requestId}/cancel`, { method: "POST" }).catch(() => null);
+    }
+  }
+
+  // A node crashed after its checkpoint: the API keeps the request as `failed` and
+  // POST /requests/{id}/retry continues from there (ADR 031).
+  async function retry() {
+    if (!requestId) return;
+    setStreamError(null);
+    setRetrying(true);
+    try {
+      const res = await fetch(`${API_URL}/requests/${requestId}/retry`, { method: "POST" });
+      if (!res.ok) {
+        const detail = await res.json().then((j) => j.detail).catch(() => null);
+        throw new Error(typeof detail === "string" ? detail : `Retry failed (${res.status})`);
+      }
+      setView((await res.json()) as RequestView);
+    } catch (e) {
+      setStreamError(e instanceof Error ? e.message : "Retry failed");
+    } finally {
+      setRetrying(false);
     }
   }
 
@@ -102,9 +123,19 @@ export default function Chat() {
       )}
 
       {problem && (
-        <p role="alert" className="text-sm text-red-700">
-          {problem}
-        </p>
+        <div role="alert" data-testid="problem" className="flex items-center gap-3 text-sm text-red-700">
+          <p>{problem}</p>
+          {requestId && !running && (
+            <button
+              type="button"
+              onClick={retry}
+              disabled={retrying}
+              className="rounded border border-red-300 px-3 py-1 disabled:opacity-50"
+            >
+              Retry
+            </button>
+          )}
+        </div>
       )}
 
       {view?.status === "needs_answer" && view.question && (
