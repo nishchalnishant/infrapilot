@@ -224,3 +224,15 @@ def test_judge_uses_fake_llm_and_labels_file_is_balanced():
     perfect = FakeLLM({"faithful": True, "reason": ""})
     res = run_labels(perfect, labels)
     assert res["n"] == 30 and res["accuracy"] == sum(r["faithful"] for r in labels) / 30
+
+
+def test_model_classifier_flag_exits_2_when_model_missing(monkeypatch, tmp_path, capsys):
+    from infrapilot.config import get_settings
+
+    monkeypatch.setenv("INFRAPILOT_INTENT_MODEL_DIR", str(tmp_path / "nope"))
+    get_settings.cache_clear()
+    try:
+        assert main(["--classifier", "model", "--out", str(tmp_path / "out")]) == 2
+    finally:
+        get_settings.cache_clear()
+    assert "unavailable" in capsys.readouterr().out

@@ -36,6 +36,7 @@ def default_graph_factory(settings: Settings) -> GraphFactory:
     def get_graph():
         from infrapilot.graph.build import build_graph
         from infrapilot.graph.checkpoint import open_checkpointer
+        from infrapilot.intent import load_intent_classifier
         from infrapilot.llm import LiteLLMClient
         from infrapilot.terraform import TerraformRunner
 
@@ -55,6 +56,7 @@ def default_graph_factory(settings: Settings) -> GraphFactory:
             ),
             settings.classify_threshold,
             checkpointer=open_checkpointer(settings.checkpoint_db),
+            intent=load_intent_classifier(settings.intent_model_dir),
         )
 
     return get_graph
