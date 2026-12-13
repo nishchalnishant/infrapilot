@@ -21,3 +21,9 @@
 4. FastAPI endpoints: POST /requests, /requests/{id}/answer, /requests/{id}/approve.
 5. Injection test, 5 interview questions, update docs/milestones.md.
 - Nis still owes answers to the 5 M1 learning-check questions in docs/milestones.md.
+
+## 2026-12-13: Milestone 6 (observability) done
+- `telemetry.py` (OTel spans, trace id = request id), `logging_setup.py` (JSON logs), `metrics.py` (SQLite store, span processor, `GET /metrics`), UI `/metrics` page. Nodes instrumented in `graph/build.py`; terraform runs in `terraform.py`; LLM usage via contextvar from `LiteLLMClient`. ADRs 032-035.
+- Config: `INFRAPILOT_OTEL_ENDPOINT` or `INFRAPILOT_LANGFUSE_HOST/PUBLIC_KEY/SECRET_KEY`, `INFRAPILOT_METRICS_DB`.
+- Not verified: real Langfuse export. This branch has no `make eval` target and no `ui` lint script.
+- Next: M4 should wrap classifier calls in `telemetry.span("classifier.predict")`; M7 should call `record_llm_usage(fallback_attempt=...)`.

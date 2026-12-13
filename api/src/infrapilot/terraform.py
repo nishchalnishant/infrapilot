@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from infrapilot.telemetry import span
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INFRA_DIR = REPO_ROOT / "infra"
 
@@ -67,14 +69,16 @@ class TerraformRunner:
             Path(self.plugin_cache_dir).mkdir(parents=True, exist_ok=True)
             env["TF_PLUGIN_CACHE_DIR"] = self.plugin_cache_dir
         try:
-            proc = subprocess.run(  # noqa: S603 - argv list, no shell; binary comes from settings
-                [self.terraform_bin, *args],
-                cwd=cwd,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout_s,
-            )
+            with span(f"terraform.{args[0]}") as sp:
+                proc = subprocess.run(  # noqa: S603 - argv list, no shell; binary comes from settings
+                    [self.terraform_bin, *args],
+                    cwd=cwd,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=self.timeout_s,
+                )
+                sp.set_attribute("terraform.returncode", proc.returncode)
         except subprocess.TimeoutExpired as e:
             raise TerraformError(f"terraform {args[0]} timed out after {self.timeout_s}s") from e
         except FileNotFoundError as e:

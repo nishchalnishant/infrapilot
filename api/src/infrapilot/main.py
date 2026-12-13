@@ -12,10 +12,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from infrapilot import __version__
+from infrapilot import __version__, telemetry
 from infrapilot.config import Settings, get_settings
 from infrapilot.health import CheckResult, check_localstack, check_terraform
+from infrapilot.logging_setup import configure_logging
+from infrapilot.metrics import MetricsSpanProcessor, MetricsStore, make_metrics_router
 from infrapilot.requests_api import GraphFactory, make_router
+from infrapilot.telemetry import build_exporter
 
 ReadinessCheck = Callable[[], CheckResult]
 
@@ -53,10 +56,25 @@ def default_graph_factory(settings: Settings) -> GraphFactory:
     return get_graph
 
 
+def setup_observability(settings: Settings, store: MetricsStore) -> None:
+    configure_logging()
+    exporter = build_exporter(
+        settings.otel_endpoint,
+        settings.langfuse_host,
+        settings.langfuse_public_key,
+        settings.langfuse_secret_key.get_secret_value() if settings.langfuse_secret_key else None,
+    )
+    telemetry.configure(processors=[MetricsSpanProcessor(store)], exporter=exporter)
+
+
 def create_app(
-    checks: list[ReadinessCheck] | None = None, graph_factory: GraphFactory | None = None
+    checks: list[ReadinessCheck] | None = None,
+    graph_factory: GraphFactory | None = None,
+    metrics_store: MetricsStore | None = None,
 ) -> FastAPI:
     settings = get_settings()
+    store = metrics_store or MetricsStore(settings.metrics_db)
+    setup_observability(settings, store)
     readiness_checks = checks if checks is not None else default_checks(settings)
 
     app = FastAPI(title="InfraPilot API", version=__version__)
@@ -81,6 +99,7 @@ def create_app(
         }
         return JSONResponse(body, status_code=200 if all_ok else 503)
 
+    app.include_router(make_metrics_router(lambda: store))
     app.include_router(make_router(graph_factory or default_graph_factory(settings)))
 
     return app

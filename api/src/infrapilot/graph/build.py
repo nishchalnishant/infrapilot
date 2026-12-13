@@ -21,6 +21,7 @@ from infrapilot.graph.policy_node import policy_check
 from infrapilot.graph.state import GraphState, Outcome
 from infrapilot.graph.validate import validate
 from infrapilot.llm import LLMClient
+from infrapilot.telemetry import TracedLLM, instrument_node
 from infrapilot.terraform import PlanRunner
 
 
@@ -68,14 +69,19 @@ def build_graph(
     work_root: str | None = None,
 ) -> CompiledStateGraph:
     g = StateGraph(GraphState)
-    g.add_node("classify", classify)
-    g.add_node("extract_slots", make_extract_slots(llm))
-    g.add_node("validate", validate)
-    g.add_node("policy_check", policy_check)
-    g.add_node("render_tfvars", render_tfvars)
-    g.add_node("terraform_plan", make_terraform_plan(runner, work_root))
-    g.add_node("clarify", clarify)
-    g.add_node("await_approval", await_approval)
+    llm = TracedLLM(llm)  # one llm.complete span per call (ADR 032)
+
+    def add_node(name: str, fn) -> None:
+        g.add_node(name, instrument_node(name, fn))  # one node.<name> span each
+
+    add_node("classify", classify)
+    add_node("extract_slots", make_extract_slots(llm))
+    add_node("validate", validate)
+    add_node("policy_check", policy_check)
+    add_node("render_tfvars", render_tfvars)
+    add_node("terraform_plan", make_terraform_plan(runner, work_root))
+    add_node("clarify", clarify)
+    add_node("await_approval", await_approval)
 
     g.add_edge(START, "classify")
     g.add_conditional_edges(

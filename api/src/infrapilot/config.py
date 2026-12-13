@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +23,13 @@ class Settings(BaseSettings):
     llm_model: str = "gemini/gemini-flash-lite-latest"
     llm_timeout_s: float = 20.0
     llm_num_retries: int = 2
+
+    # Observability (ADR 032). With no endpoint and no Langfuse keys, nothing is exported.
+    otel_endpoint: str | None = None  # full OTLP/HTTP traces URL
+    langfuse_host: str | None = None  # e.g. http://localhost:3000
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    metrics_db: str = ".data/metrics.sqlite"
 
     # Below this classifier confidence the graph asks the user instead of guessing.
     classify_threshold: float = 0.7

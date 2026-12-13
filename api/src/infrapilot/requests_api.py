@@ -16,6 +16,8 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
+from infrapilot.telemetry import request_id_to_trace_id, request_span
+
 GraphFactory = Callable[[], CompiledStateGraph]
 
 
@@ -54,6 +56,8 @@ class RequestView(BaseModel):
     outcome: str | None = None
     reason: str | None = None
     approval: str | None = None
+    # Same value as the OTel trace id (request id without dashes), for the history page.
+    trace_id: str = ""
 
 
 def make_router(get_graph: GraphFactory) -> APIRouter:
@@ -84,7 +88,17 @@ def make_router(get_graph: GraphFactory) -> APIRouter:
             outcome=values.get("outcome"),
             reason=values.get("reason"),
             approval=values.get("approval"),
+            trace_id=format(request_id_to_trace_id(request_id), "032x"),
         )
+
+    def traced_view(request_id: str, sp) -> RequestView:
+        v = view(request_id)
+        sp.set_attribute("infrapilot.status", v.status)
+        if v.outcome:
+            sp.set_attribute("infrapilot.outcome", v.outcome)
+        if v.outcome in ("error", "reject") and v.reason:
+            sp.set_attribute("infrapilot.failure_reason", f"{v.outcome}: {v.reason}"[:120])
+        return v
 
     def view_or_404(request_id: str) -> RequestView:
         if not get_graph().get_state(config(request_id)).values:
@@ -95,14 +109,16 @@ def make_router(get_graph: GraphFactory) -> APIRouter:
         current = view_or_404(request_id)
         if current.status != expected:
             raise HTTPException(409, f"Request is {current.status}, not {expected}.")
-        get_graph().invoke(Command(resume=value), config(request_id))
-        return view(request_id)
+        with request_span(request_id, f"request.{expected}") as sp:
+            get_graph().invoke(Command(resume=value), config(request_id))
+            return traced_view(request_id, sp)
 
     @router.post("", status_code=201)
     def create(body: NewRequest) -> RequestView:
         request_id = str(uuid.uuid4())
-        get_graph().invoke({"request": body.request}, config(request_id))
-        return view(request_id)
+        with request_span(request_id, "request.create") as sp:
+            get_graph().invoke({"request": body.request}, config(request_id))
+            return traced_view(request_id, sp)
 
     @router.get("/{request_id}")
     def get(request_id: str) -> RequestView:

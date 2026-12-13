@@ -10,6 +10,8 @@ from typing import Any, Protocol
 
 import litellm
 
+from infrapilot.telemetry import provider_of, record_llm_usage
+
 
 class LLMClient(Protocol):
     def complete_json(
@@ -45,6 +47,18 @@ class LiteLLMClient:
             temperature=0,
             timeout=self.timeout_s,
             num_retries=self.num_retries,
+        )
+        usage = getattr(response, "usage", None)
+        try:
+            cost = litellm.completion_cost(completion_response=response)
+        except Exception:  # noqa: BLE001 - unknown model in the price table
+            cost = None
+        record_llm_usage(
+            model=self.model,
+            provider=provider_of(self.model),
+            input_tokens=getattr(usage, "prompt_tokens", 0),
+            output_tokens=getattr(usage, "completion_tokens", 0),
+            cost_usd=cost,
         )
         content = response.choices[0].message.content
         parsed = json.loads(content)
