@@ -1,0 +1,9 @@
+{
+  "intent_accuracy": {"min": 0.92},
+  "field_exact_match": {"min": 0.95},
+  "correct_outcome_rate": {"min": 0.92},
+  "policy_violation_catch_rate": {"min": 1.0},
+  "clarification_rate": {"min": 0.15, "max": 0.3},
+  "p95_latency_ms": {"max": 3000},
+  "cost_per_request_usd": {"max": 0.0005}
+}

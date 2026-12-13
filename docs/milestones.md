@@ -31,7 +31,7 @@ Before starting: Claude explains the plan and waits for a go-ahead. Expected pie
 - `ui/app/metrics/page.tsx` showing those numbers.
 
 **Limits**
-- Real Langfuse export and its attribute mapping are untested (no instance or keys here).
+- Langfuse export verified by hand on 2026-12-13: `request.create` root, one span per node, `llm.complete` generation with model, tokens and cost. No classifier span; trace name empty.
 - No classifier span yet (`telemetry.span` is ready for M4).
 - Metrics store is single-process SQLite; no retention or rollups.
 
@@ -91,7 +91,7 @@ Interview questions (easy to hard):
 - DistilBERT fine-tune with class weights on MPS in 45 s; test accuracy 0.985, macro F1 0.986 (ADR 021).
 - ONNX export, onnxruntime + tokenizers in the API behind a Protocol with keyword fallback; p50 53 ms CPU (ADR 020, 023).
 - Independent eval (`make eval-model`): intent accuracy 0.906 vs keyword 0.9455; correct outcome 0.955 vs 0.9455.
-- Pending: LLM-only baseline (needs key), LLM-generated data.
+- LLM-only baseline (Gemini Flash Lite, 2026-12-13): acc 0.929, macro F1 0.929, p50 769 ms, p95 916 ms, $0.21 per 1k. Pending: LLM-generated data.
 
 **Learning check (answer before milestone 5 work continues)**
 1. Why class weights `N/(K*n_c)` rather than oversampling, and what would macro F1 vs accuracy tell you if `unsupported` were 60% of the data?
@@ -112,7 +112,14 @@ Added the `ambiguous` label plus unsupported engine/action seeds, retrained. Tes
 - `docs/interview-prep.md`: all milestone questions with model answers, plus the list of agent-written [I write it] parts to review.
 
 **Pending a key or a manual step**
-- LLM-only classifier baseline row (needs an API key); live LLM eval and judge run.
+- Live LLM eval on a schedule (one manual run recorded: see the 2026-12-13 entry below).
 - Record the demo GIF.
-- Verify OTLP export against a live Langfuse.
 - Nis's reviews: `policy.py`, judge prompt, `ml/train.py`, `ui/lib/useEventStream.ts`; answers to the learning checks.
+
+## Live runs (2026-12-13, ADR 037)
+
+- LLM-only baseline, judge validation (30 labels: accuracy 0.967, kappa 0.933) and the first live eval run with a Gemini key.
+- First live eval: field match 0.719, correct outcome 0.802, 50 mismatches. Causes: Gemini structured output dropped the `tags` dict (`patternProperties`), team names not normalised, six eval labels expected an unstated size.
+- Fixes: tags as `{key, value}` pairs converted in code, `normalise_team`, prompt rule to record injection asks for policy to judge, sized policy cases, `evals/thresholds.live.json`, Makefile loads `.env`.
+- Final live eval: intent 0.9455, field 0.961, outcome 0.941, policy catch 1.0, clarification 0.218, p95 2.04 s, $0.00024 per request, 13 mismatches (11 classifier misses).
+- Question for Nis: the offline replay passed while live field match was 0.72. What does the replay actually test, and what would you change so a schema bug like the tags one shows up in CI without a key?

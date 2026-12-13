@@ -25,7 +25,11 @@ class ReplayLLM:
         self.calls += 1
         # The draft model forbids unknown fields; a recorded extraction that has one is a
         # broken case, and the graph surfaces it as an error.
-        return dict(self.extraction)
+        out = dict(self.extraction)
+        # Cases record tags as the strict dict; the draft schema asks for key/value pairs.
+        if isinstance(out.get("tags"), dict):
+            out["tags"] = [{"key": k, "value": v} for k, v in out["tags"].items()]
+        return out
 
 
 class FakePlanRunner:

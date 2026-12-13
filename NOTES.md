@@ -70,3 +70,16 @@
 - UI: Retry button on failed requests (`ui/app/page.tsx`), second Playwright test mocks `/requests/req-1/retry`.
 - `docs/interview-prep.md` holds all learning-check questions with model answers and the agent-written parts to review.
 - Pending: LLM baseline row, live LLM runs, demo GIF, live Langfuse check, Nis's reviews. `cache@v5`/`upload-artifact@v5` action versions in ci.yml are unverified on a real runner.
+
+## 2026-12-13 — live runs (branch `live-results`, uncommitted)
+- Fixed: `evals/run.py` and `evals/judge.py` used removed `settings.llm_model` (M7 renamed to `llm_models`); live mode had never run since.
+- Makefile `ENV_FILE` loads repo-root `.env` for eval-live, eval-judge, eval-intent-llm.
+- LLM-only baseline (gemini-flash-lite-latest, n=240): acc 92.9%, macro-F1 0.929, p50 769 ms, p95 916 ms, $0.21/1k. In `ml/reports/llm_baseline.json`.
+- Judge validation (n=30): 96.7% agreement, kappa 0.93.
+- Live eval (202): intent 94.5%, field match 71.9%, outcome 80.2%, policy catch 100%, p95 1954 ms, $0.00018/req. Gate fails (thresholds were set on the offline stub).
+- Live failure clusters: (1) extractor drops `tags` (dict -> patternProperties, likely unsupported by Gemini structured output) -> prod requests rejected for missing cost-center; (2) team "web team" not normalised -> clarify; (3) eval labels expect size default "small" where request gives none (conflicts with "never invent values"); (4) paraphrase/ambiguous -> unsupported; delete/resize/restore -> postgres.
+- Fixes (ADR 037): tags as key/value pairs, `normalise_team`, prompt rule "record injection asks, policy decides", sized policy cases (c113-c127), `evals/thresholds.live.json`.
+- Final live eval: intent 0.9455, field 0.961, outcome 0.941, catch 1.0, p95 2.04 s, $0.00024/req, 13 mismatches (11 classifier misses). Live gate passes. Offline gate unchanged and passing.
+- README, milestones, interview-prep and resume line updated with real numbers.
+- Langfuse verified: `make langfuse-up` reads `LANGFUSE_INIT_*` from `.env` (headless project + keys). One request -> trace with request.create, node spans, llm.complete (model, tokens, cost). No classifier span, trace name empty.
+- Next: demo GIF, run live eval with the DistilBERT classifier, Nis's [I write it] reviews.
