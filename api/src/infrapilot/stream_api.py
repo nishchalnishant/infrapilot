@@ -21,6 +21,7 @@ from langgraph.types import Command
 
 from infrapilot.graph.apply import remove_workdir
 from infrapilot.graph.state import Outcome
+from infrapilot.reliability import RequestLocks, map_error
 from infrapilot.request_view import RequestView, build_view, thread_config
 
 GraphFactory = Callable[[], CompiledStateGraph]
@@ -41,7 +42,7 @@ def cancel_thread(graph: CompiledStateGraph, request_id: str) -> None:
     graph.update_state(
         cfg,
         {"outcome": Outcome.CANCELLED, "reason": "Cancelled by the user."},
-        as_node="await_approval",
+        as_node="cleanup",
     )
     if values.get("workdir"):
         remove_workdir(Path(values["workdir"]))
@@ -61,8 +62,15 @@ def _steps(graph: CompiledStateGraph, request_id: str, payload: Any) -> Iterator
 
 
 async def event_stream(
-    http: Request, graph: CompiledStateGraph, request_id: str, payload: Any
+    http: Request,
+    graph: CompiledStateGraph,
+    request_id: str,
+    payload: Any,
+    lock: "threading.Lock | None" = None,
 ) -> AsyncIterator[str]:
+    if lock is not None and not lock.acquire(blocking=False):  # ADR 030: one run per request
+        yield frame("error", {"id": request_id, "message": "Request is already running."})
+        return
     cancel = _active.setdefault(request_id, threading.Event())
     steps = _steps(graph, request_id, payload)
     done = object()
@@ -84,12 +92,19 @@ async def event_stream(
             yield frame("done", view.model_dump())
             return
         view = await anyio.to_thread.run_sync(build_view, graph, request_id)
+        if view.status == "failed":  # a node crashed; retry continues from the checkpoint
+            yield frame("error", {"id": request_id, "message": "The request failed."})
+            return
         name = {"needs_answer": "question", "needs_approval": "plan_ready", "done": "done"}
         yield frame(name[view.status], view.model_dump())
-    except Exception:  # never leak internals into the stream
-        yield frame("error", {"id": request_id, "message": "The request failed."})
+    except Exception as e:  # never leak internals into the stream
+        mapped = map_error(e)  # known domain errors get their clear message
+        message = str(mapped.detail) if mapped else "The request failed."
+        yield frame("error", {"id": request_id, "message": message})
     finally:
         _active.pop(request_id, None)
+        if lock is not None:
+            lock.release()
 
 
 def _sse(gen: AsyncIterator[str]) -> StreamingResponse:
@@ -109,7 +124,7 @@ def history(graph: CompiledStateGraph) -> list[RequestView]:
     return [build_view(graph, tid) for tid in seen]
 
 
-def register_stream_routes(router: APIRouter, get_graph: GraphFactory) -> None:
+def register_stream_routes(router: APIRouter, get_graph: GraphFactory, locks: RequestLocks) -> None:
     def current(request_id: str, expected: str) -> None:
         graph = get_graph()
         if not graph.get_state(thread_config(request_id)).values:
@@ -127,18 +142,26 @@ def register_stream_routes(router: APIRouter, get_graph: GraphFactory) -> None:
     @router.post("/stream")
     def create_stream(body: NewRequest, http: Request) -> StreamingResponse:
         request_id = str(uuid.uuid4())
-        return _sse(event_stream(http, get_graph(), request_id, {"request": body.request}))
+        return _sse(
+            event_stream(
+                http, get_graph(), request_id, {"request": body.request}, locks.get(request_id)
+            )
+        )
 
     @router.post("/{request_id}/answer/stream")
     def answer_stream(request_id: str, body: Answer, http: Request) -> StreamingResponse:
         current(request_id, "needs_answer")
-        return _sse(event_stream(http, get_graph(), request_id, Command(resume=body.answer)))
+        return _sse(
+            event_stream(
+                http, get_graph(), request_id, Command(resume=body.answer), locks.get(request_id)
+            )
+        )
 
     @router.post("/{request_id}/approve/stream")
     def approve_stream(request_id: str, body: Decision, http: Request) -> StreamingResponse:
         current(request_id, "needs_approval")
         resume = Command(resume={"approved": body.approved})
-        return _sse(event_stream(http, get_graph(), request_id, resume))
+        return _sse(event_stream(http, get_graph(), request_id, resume, locks.get(request_id)))
 
     @router.post("/{request_id}/cancel")
     def cancel(request_id: str) -> RequestView:

@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 class RequestView(BaseModel):
     id: str
-    status: Literal["needs_answer", "needs_approval", "done"]
+    status: Literal["needs_answer", "needs_approval", "done", "failed"]
     request: str | None = None
     question: str | None = None
     resource_type: str | None = None
@@ -31,7 +31,7 @@ def build_view(graph: CompiledStateGraph, request_id: str) -> RequestView:
     values = snapshot.values
     pause = snapshot.interrupts[0].value if snapshot.interrupts else None
     status = (
-        "done"
+        ("failed" if snapshot.next else "done")  # next + no pause = a node crashed
         if pause is None
         else "needs_answer"
         if pause["kind"] == "clarify"

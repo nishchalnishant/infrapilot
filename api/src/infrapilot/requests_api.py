@@ -16,6 +16,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
+from infrapilot.reliability import RequestLocks, guarded
 from infrapilot.request_view import RequestView, build_view, thread_config
 from infrapilot.stream_api import register_stream_routes
 
@@ -48,6 +49,7 @@ class Decision(BaseModel):
 
 def make_router(get_graph: GraphFactory) -> APIRouter:
     router = APIRouter(prefix="/requests", tags=["requests"])
+    locks = RequestLocks()  # ADR 030
 
     def config(request_id: str) -> dict[str, Any]:
         return thread_config(request_id)
@@ -61,17 +63,22 @@ def make_router(get_graph: GraphFactory) -> APIRouter:
         return view(request_id)
 
     def resume(request_id: str, expected: str, value: Any) -> RequestView:
-        current = view_or_404(request_id)
-        if current.status != expected:
-            raise HTTPException(409, f"Request is {current.status}, not {expected}.")
-        get_graph().invoke(Command(resume=value), config(request_id))
-        return view(request_id)
+        with guarded(locks.get(request_id)):  # check + invoke are one atomic step
+            current = view_or_404(request_id)
+            if current.status != expected:
+                raise HTTPException(409, f"Request is {current.status}, not {expected}.")
+            # `None` input = continue from the last checkpoint (crashed node), not a resume.
+            get_graph().invoke(
+                None if expected == "failed" else Command(resume=value), config(request_id)
+            )
+            return view(request_id)
 
     @router.post("", status_code=201)
     def create(body: NewRequest) -> RequestView:
-        request_id = str(uuid.uuid4())
-        get_graph().invoke({"request": body.request}, config(request_id))
-        return view(request_id)
+        request_id = str(uuid.uuid4())  # fixed before invoking: a crash leaves a retryable id
+        with guarded():
+            get_graph().invoke({"request": body.request}, config(request_id))
+            return view(request_id)
 
     @router.get("/{request_id}")
     def get(request_id: str) -> RequestView:
@@ -85,5 +92,10 @@ def make_router(get_graph: GraphFactory) -> APIRouter:
     def approve(request_id: str, body: Decision) -> RequestView:
         return resume(request_id, "needs_approval", {"approved": body.approved})
 
-    register_stream_routes(router, get_graph)
+    @router.post("/{request_id}/retry")
+    def retry(request_id: str) -> RequestView:
+        """Continue a request whose node crashed, from its last checkpoint (ADR 031)."""
+        return resume(request_id, "failed", None)
+
+    register_stream_routes(router, get_graph, locks)
     return router

@@ -1,10 +1,18 @@
+import os
+import signal
 import stat
-import subprocess
+import time
 from pathlib import Path
 
 import pytest
 
-from infrapilot.terraform import TerraformError, TerraformRunner, summarise_plan
+from infrapilot.terraform import (
+    TerraformCommandError,
+    TerraformError,
+    TerraformRunner,
+    TerraformTimeoutError,
+    summarise_plan,
+)
 
 
 def rc(address, *actions):
@@ -45,16 +53,77 @@ def fake_terraform(tmp_path: Path, script: str) -> str:
 def test_nonzero_exit_raises_with_stderr(tmp_path):
     tf = fake_terraform(tmp_path, 'echo "boom: bad provider" >&2; exit 1')
     with pytest.raises(TerraformError, match="(?s)init failed:.*boom: bad provider"):
-        TerraformRunner(terraform_bin=tf).plan("postgres", {}, tmp_path / "w")
+        TerraformRunner(terraform_bin=tf, init_retries=0).plan("postgres", {}, tmp_path / "w")
 
 
-def test_timeout_raises(tmp_path, monkeypatch):
-    def slow(*a, **k):
-        raise subprocess.TimeoutExpired(cmd="terraform", timeout=0.1)
+def test_timeout_raises_and_kills_the_whole_process_group(tmp_path):
+    pidfile = tmp_path / "child.pid"
+    # A grandchild that would outlive a plain `kill` of the direct child.
+    tf = fake_terraform(tmp_path, f"sleep 30 &\necho $! > {pidfile}\nwait")
+    with pytest.raises(TerraformTimeoutError, match="timed out"):
+        TerraformRunner(terraform_bin=tf, timeout_s=2.0, init_retries=0).plan(
+            "postgres", {}, tmp_path / "w"
+        )
+    pid = int(pidfile.read_text())
+    for _ in range(20):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        os.kill(pid, signal.SIGKILL)
+        pytest.fail("grandchild survived the timeout")
 
-    monkeypatch.setattr(subprocess, "run", slow)
-    with pytest.raises(TerraformError, match="timed out"):
-        TerraformRunner(timeout_s=0.1).plan("postgres", {}, tmp_path / "w")
+
+def test_timeout_is_not_retried(tmp_path):
+    counter = tmp_path / "n"
+    tf = fake_terraform(tmp_path, f"echo x >> {counter}\nsleep 5")
+    with pytest.raises(TerraformTimeoutError):
+        TerraformRunner(terraform_bin=tf, timeout_s=1.0, init_retries=3, sleep=lambda s: None).plan(
+            "postgres", {}, tmp_path / "w"
+        )
+    assert counter.read_text().count("x") == 1
+
+
+def test_init_is_retried_with_backoff_then_succeeds(tmp_path):
+    counter = tmp_path / "n"
+    tf = fake_terraform(
+        tmp_path,
+        f"""if [ "$1" = init ]; then
+  echo x >> {counter}
+  [ $(wc -l < {counter}) -ge 3 ] || {{ echo 'registry unreachable' >&2; exit 1; }}
+fi
+if [ "$1" = show ]; then echo "{{}}"; fi""",
+    )
+    sleeps: list[float] = []
+    TerraformRunner(terraform_bin=tf, init_retries=2, sleep=sleeps.append).plan(
+        "postgres", {}, tmp_path / "w"
+    )
+    assert counter.read_text().count("x") == 3
+    assert len(sleeps) == 2
+
+
+def test_init_gives_up_after_its_retries(tmp_path):
+    counter = tmp_path / "n"
+    tf = fake_terraform(tmp_path, f"echo x >> {counter}; echo down >&2; exit 1")
+    with pytest.raises(TerraformCommandError, match="init failed"):
+        TerraformRunner(terraform_bin=tf, init_retries=2, sleep=lambda s: None).plan(
+            "postgres", {}, tmp_path / "w"
+        )
+    assert counter.read_text().count("x") == 3
+
+
+def test_plan_failure_is_never_retried(tmp_path):
+    counter = tmp_path / "n"
+    tf = fake_terraform(
+        tmp_path, f'if [ "$1" = plan ]; then echo x >> {counter}; echo "bad config" >&2; exit 1; fi'
+    )
+    with pytest.raises(TerraformCommandError, match="plan failed"):
+        TerraformRunner(terraform_bin=tf, init_retries=3, sleep=lambda s: None).plan(
+            "postgres", {}, tmp_path / "w"
+        )
+    assert counter.read_text().count("x") == 1
 
 
 def test_missing_binary_raises(tmp_path):
