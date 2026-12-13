@@ -6,6 +6,7 @@ LocalStack can't make the orchestrator restart a healthy API.
 """
 
 from collections.abc import Callable
+from functools import cache
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +15,7 @@ from fastapi.responses import JSONResponse
 from infrapilot import __version__
 from infrapilot.config import Settings, get_settings
 from infrapilot.health import CheckResult, check_localstack, check_terraform
+from infrapilot.requests_api import GraphFactory, make_router
 
 ReadinessCheck = Callable[[], CheckResult]
 
@@ -26,7 +28,34 @@ def default_checks(settings: Settings) -> list[ReadinessCheck]:
     ]
 
 
-def create_app(checks: list[ReadinessCheck] | None = None) -> FastAPI:
+def default_graph_factory(settings: Settings) -> GraphFactory:
+    """Build the real graph on first use, not at import: importing the app (tests,
+    /health) shouldn't open the SQLite file or load LiteLLM."""
+
+    @cache
+    def get_graph():
+        from infrapilot.graph.build import build_graph
+        from infrapilot.graph.checkpoint import open_checkpointer
+        from infrapilot.llm import LiteLLMClient
+        from infrapilot.terraform import TerraformRunner
+
+        return build_graph(
+            LiteLLMClient(settings.llm_model, settings.llm_timeout_s, settings.llm_num_retries),
+            TerraformRunner(
+                settings.terraform_bin,
+                settings.terraform_timeout_s,
+                settings.terraform_plugin_cache_dir,
+            ),
+            settings.classify_threshold,
+            checkpointer=open_checkpointer(settings.checkpoint_db),
+        )
+
+    return get_graph
+
+
+def create_app(
+    checks: list[ReadinessCheck] | None = None, graph_factory: GraphFactory | None = None
+) -> FastAPI:
     settings = get_settings()
     readiness_checks = checks if checks is not None else default_checks(settings)
 
@@ -51,6 +80,8 @@ def create_app(checks: list[ReadinessCheck] | None = None) -> FastAPI:
             "checks": {r.name: {"ok": r.ok, "detail": r.detail} for r in results},
         }
         return JSONResponse(body, status_code=200 if all_ok else 503)
+
+    app.include_router(make_router(graph_factory or default_graph_factory(settings)))
 
     return app
 
