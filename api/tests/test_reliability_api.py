@@ -80,22 +80,40 @@ def test_two_simultaneous_approvals_run_once(tmp_path):
     assert len(runner.calls) == 1  # planned once at create, never again
 
 
+class MeetingResume(SlowResume):
+    """Each resume waits until the other is also inside resume. If per-request
+    locks serialised different requests, the barrier would time out."""
+
+    def __init__(self, graph):
+        super().__init__(graph)
+        self.barrier = threading.Barrier(2, timeout=10)
+        self.met = 0
+
+    def invoke(self, input_, config=None, **kw):
+        if not isinstance(input_, dict):
+            self.barrier.wait()  # raises BrokenBarrierError if not concurrent
+            self.met += 1
+        return self.graph.invoke(input_, config, **kw)
+
+
 def test_different_requests_do_not_block_each_other(tmp_path):
-    graph = SlowResume(make_graph(tmp_path, FakeLLM(SLOTS)))
+    # Deterministic: no wall-clock bound (a slow CI runner broke the old 0.55s limit).
+    graph = MeetingResume(make_graph(tmp_path, FakeLLM(SLOTS)))
     client = app_client(graph)
     ids = [client.post("/requests", json={"request": REQUEST}).json()["id"] for _ in range(2)]
-    start = time.monotonic()
+    codes: list[int] = []
     ts = [
         threading.Thread(
-            target=client.post,
-            args=(f"/requests/{i}/approve",),
-            kwargs={"json": {"approved": True}},
+            target=lambda i=i: codes.append(
+                client.post(f"/requests/{i}/approve", json={"approved": True}).status_code
+            )
         )
         for i in ids
     ]
     [t.start() for t in ts]
     [t.join() for t in ts]
-    assert time.monotonic() - start < 0.55  # two 0.3s resumes ran in parallel
+    assert graph.met == 2
+    assert codes == [200, 200]
 
 
 # --- error mapping (ADR 031) ---
