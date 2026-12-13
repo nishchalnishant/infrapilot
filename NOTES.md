@@ -1,5 +1,10 @@
 # Notes for the next session
 
+## 2026-12-13: M4 follow-up, classifier now beats the stub on `make eval-model`
+- Added label `ambiguous` (10 labels; ADR 020 addendum): model says ambiguous -> `make_classify` returns confidence 0.0 -> graph clarifies the type. Added unsupported engines/actions and vague-but-clear paraphrases to the seeds; dataset builder drops any eval-suite text, `ml/tests/test_data.py` checks it.
+- Numbers: test split (240) acc 0.988 / F1 0.990; `make eval-model` intent 0.9703 (was 0.9059, stub 0.9455), outcome 0.9802, fields 0.9935, 6 mismatching cases (stub 11), p95 65 ms.
+- CI/default stay on the stub (ONNX 268 MB, git-ignored). Thresholds not raised for that reason.
+
 ## 2026-12-13: Milestone 4 done (intent classifier), agent-written, Nis to review
 - `ml/` is a separate uv project (torch etc.). `make ml-install data train export eval-intent`. Weights in `ml/artifacts/` (git-ignored, 268 MB ONNX).
 - API: `intent.py` (Protocol + `OnnxIntentClassifier`, extra `intent`), `graph/classify.py::make_classify`, `build_graph(..., intent=)`, `settings.intent_model_dir` (default `../ml/artifacts/intent-onnx`; absent -> keyword stub). Labels without a module (redis, queue, vm, vpc, iam_role, dns_record) are rejected with a specific reason.

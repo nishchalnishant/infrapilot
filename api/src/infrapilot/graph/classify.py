@@ -66,6 +66,10 @@ def make_classify(intent: IntentClassifier | None, threshold: float = 0.7):
 
     def predict(text: str) -> tuple[ResourceType | None, str, float]:
         label, conf = intent.predict(text)
+        if label == "ambiguous":
+            # Several resources or too vague: report zero confidence so the graph asks which
+            # one. The type is a placeholder that the clarifying answer overwrites (ADR 020).
+            return next(iter(ResourceType)), label, 0.0
         try:
             return ResourceType(label), label, conf
         except ValueError:

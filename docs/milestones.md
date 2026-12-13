@@ -79,3 +79,6 @@ Interview questions (easy to hard):
 3. Why is `torch.onnx.export` followed by an ONNX-vs-torch logit check, and what went wrong when the reference logits were computed after export?
 4. The model predicts `redis` but only postgres and s3_bucket have modules. Why reject with a specific reason rather than treat it as `unsupported`, and what changes when a redis module is added?
 5. Compare fine-tuned DistilBERT with a few-shot LLM classifier on accuracy, p95 latency, cost per 1k and failure modes. When would you pick the LLM anyway?
+
+### M4 follow-up (2026-12-13)
+Added the `ambiguous` label plus unsupported engine/action seeds, retrained. Test split acc 0.988 / macro F1 0.990; `make eval-model` intent accuracy 0.906 -> 0.970 (stub 0.9455), correct-outcome 0.955 -> 0.980. Extra question for Nis: why is an explicit `ambiguous` class more reliable than a softmax-confidence threshold for triggering a clarifying question?

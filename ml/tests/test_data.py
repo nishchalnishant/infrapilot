@@ -51,7 +51,7 @@ def test_build_is_deterministic(tmp_path, monkeypatch):
 def test_class_weights_favour_rare_classes():
     from train import class_weights
 
-    labels = [0] * 80 + [i for i in range(1, 9) for _ in range(5)]
+    labels = [0] * 80 + [i for i in range(1, len(LABELS)) for _ in range(5)]
     w = class_weights(labels)
     assert w[1] > w[0] and w[1] == w[2]
 
@@ -61,3 +61,17 @@ def test_keyword_baseline_maps_unmodelled_types_to_unsupported():
 
     assert keyword_predict("a postgres db")[0] == "postgres"
     assert keyword_predict("an sqs queue")[0] == "unsupported"
+
+
+def test_no_eval_request_appears_in_training_data():
+    """The eval set (evals/cases.jsonl) must never leak into train/test data."""
+    import re
+
+    def norm(s):
+        return re.sub(r"[^a-z0-9 ]", "", s.lower()).strip()
+
+    cases = Path(__file__).parents[2] / "evals" / "cases.jsonl"
+    evals = {norm(json.loads(line)["request"]) for line in cases.read_text().splitlines() if line}
+    assert evals
+    data = {norm(r["text"]) for name in ("train", "test") for r in load(name)}
+    assert not evals & data, sorted(evals & data)

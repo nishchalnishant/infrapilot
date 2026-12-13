@@ -72,17 +72,19 @@ docs/       decisions/ (ADRs), milestones.md
 
 ### Intent classifier results
 
-Test split: 206 requests (stratified 20%, seed 13, never used for tuning). Latency is one request, one CPU thread, this laptop.
+Test split: 240 requests (stratified 20%, seed 13, never used for tuning). Latency is one request, one CPU thread, this laptop.
 
 | Classifier | Accuracy | Macro F1 | p50 / p95 latency | Cost per 1k requests |
 |---|---|---|---|---|
-| Fine-tuned DistilBERT (ONNX, CPU) | 0.985 | 0.986 | 52.8 / 54.8 ms | $0 (local CPU) |
-| Keyword stub | 0.408 | 0.243 | under 0.01 ms | $0 |
+| Fine-tuned DistilBERT (ONNX, CPU) | 0.988 | 0.990 | 57.9 / 63.0 ms | $0 (local CPU) |
+| Keyword stub | 0.367 | 0.209 | under 0.01 ms | $0 |
 | LLM-only few-shot (gemini-flash-lite) | pending (needs API key) | pending | pending | pending |
 
 Notes:
 - The keyword stub scores low here because only postgres and s3_bucket have keywords; every other type is scored as `unsupported`.
-- The dataset is templated from 320 hand-written seeds (no LLM key was available, ADR 022), so 98.5% is an upper bound. On the independent 202-case eval suite (`make eval-model`) the model gets intent accuracy 0.906 vs 0.9455 for the keyword stub, but correct-outcome rate 0.955 vs 0.9455. It was trained on single-resource requests, so it confidently picks one label for "a database and a bucket" (the graph still asks a clarifying question from missing slots) and rejects vague storage requests instead of clarifying.
+- The dataset is templated from ~400 hand-written seeds (no LLM key was available, ADR 022), so 98.8% is an upper bound. The independent 202-case eval suite is the honest number: `make eval-model` gives intent accuracy 0.970, correct-outcome 0.980, field match 0.994, 6 mismatching cases, against 0.9455 / 0.9455 / 0.974 and 11 mismatches for the keyword stub (`make eval`).
+- First version (9 labels) scored 0.906 on that suite because it never saw multi-resource or vague requests or unsupported engines/actions. Adding an explicit `ambiguous` label (graph clarifies) and MySQL/MongoDB/delete/resize/restore seeds fixed it. No eval text is in the training data (`ml/tests/test_data.py` checks, the dataset builder also drops any).
+- CI stays on the keyword stub: the 268 MB ONNX artifact is git-ignored and not available there.
 - Reproduce: `make ml-install data train export eval-intent`; the LLM row with `GEMINI_API_KEY=... make eval-intent-llm`.
 - Details: ADRs 020-023, `ml/reports/`, `ml/runs.csv`.
 
