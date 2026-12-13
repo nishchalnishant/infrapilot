@@ -11,6 +11,7 @@ LABELS = [
     "iam_role",
     "dns_record",
     "unsupported",
+    "ambiguous",
 ]
 L2I = {label: i for i, label in enumerate(LABELS)}
 DATA = Path(__file__).parent / "data"

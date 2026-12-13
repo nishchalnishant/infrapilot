@@ -20,3 +20,6 @@ The classify node must use a fine-tuned model, but the API's default install and
 ## Consequences
 - Weights live in `ml/artifacts/` (git-ignored); `make train export` reproduces them.
 - The keyword stub stays as the fallback and as an eval baseline.
+
+## Addendum 2026-12-13: explicit `ambiguous` label
+First eval-model run lost to the stub (0.906 vs 0.9455): multi-resource ("a db and a bucket") and vague-storage requests got a confident single label. Chosen: a tenth label `ambiguous`. `make_classify` maps it to a placeholder type with confidence 0.0, so `route_after_classify` clarifies the resource type and the answer is classified next. Alternative: a confidence threshold on the softmax; rejected because a fine-tuned model is overconfident on out-of-distribution text, so low confidence is not a reliable signal. Also added unsupported engines (MySQL, MongoDB...) and actions on existing resources (delete, resize, restore...). Training data never contains eval-suite text (tested).

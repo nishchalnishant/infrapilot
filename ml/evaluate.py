@@ -26,6 +26,8 @@ def keyword_predict(text: str) -> tuple[str, float]:
     from infrapilot.graph.classify import score
 
     rt, conf = score(text)
+    if rt and conf < 0.7:  # several types matched: the graph would clarify
+        return "ambiguous", conf
     return (rt.value if rt else "unsupported"), conf
 
 
