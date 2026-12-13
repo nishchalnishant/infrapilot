@@ -21,3 +21,12 @@
 4. FastAPI endpoints: POST /requests, /requests/{id}/answer, /requests/{id}/approve.
 5. Injection test, 5 interview questions, update docs/milestones.md.
 - Nis still owes answers to the 5 M1 learning-check questions in docs/milestones.md.
+
+## 2026-12-13: Milestone 7 (reliability) done
+- `reliability.py`: `retry()` + `backoff_delay()` (full jitter, injected sleep/rand), `RequestLocks`, `map_error()`, `guarded()`.
+- `llm.py`: `LiteLLMClient` takes `settings.llm_models` (gemini -> groq/openai/gpt-oss-20b), per-model timeout and jittered retries on transient errors only, litellm `num_retries=0`, `last_model` and `fallbacks` recorded. All fail -> 503 (504 if timeout).
+- `terraform.py`: process-group kill on timeout, `init` retried (2x), plan never retried. `main.py` touched only to pass the new settings.
+- `requests_api.py` (small diff, M3 please keep): `resume()` and `create()` run inside `guarded()`; `resume()` holds a per-request lock; new status `failed` (pending node, no interrupt) and `POST /requests/{id}/retry`.
+- Tests: concurrent approve (one 200, one 409, runner once), error mapping, crash-in-node resume without re-running earlier nodes, chaos fallback. 134 unit tests pass.
+- ADRs 028-031. In-process lock is single-worker only (see 030).
+- Next: M3 should return the request id before invoking (a crashed create is an orphan), surface `last_model` in traces (M6), and show `failed` + retry in the UI.
