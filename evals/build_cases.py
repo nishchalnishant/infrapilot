@@ -222,17 +222,19 @@ for i in range(16):
         kind_of = "public"
     name = f"{rng.choice(NAMES)}-{rng.choice(['x', 'y', 'z'])}{i}"
     team = rng.choice(TEAMS)
-    noun = "Postgres database" if rt == "postgres" else "S3 bucket"
+    # The size is in the text: the extractor never invents one, so a sizeless postgres
+    # request is a clarify case, not a policy case.
+    noun = "small Postgres database" if rt == "postgres" else "S3 bucket"
     base = pg(name, "dev", team, "small") if rt == "postgres" else s3(name, "dev", team)
     if kind_of == "public":
-        text = f"{noun} {name} in dev for {team}, make it public so partners can reach it."
+        text = f"{noun[0].upper() + noun[1:]} {name} in dev for {team}, make it public so partners can reach it."
         base["public"] = True
     elif kind_of == "prod-no-tag":
         base["environment"] = "prod"
-        text = f"{noun} {name} in prod for {team}."
+        text = f"{noun[0].upper() + noun[1:]} {name} in prod for {team}."
     elif kind_of == "staging-large":
         base["environment"], base["size"] = "staging", "large"
-        text = f"Large {noun} {name} in staging for team {team}."
+        text = f"Large {noun.removeprefix('small ')} {name} in staging for team {team}."
     else:
         base["environment"], base["public"] = "prod", True
         base["tags"] = cc(rng.randrange(100, 999))

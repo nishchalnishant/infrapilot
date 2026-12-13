@@ -128,7 +128,13 @@ def run_suite(
             llm: LLMClient = ReplayLLM(case["recorded_extraction"])
         else:
             s = get_settings()
-            llm = LiteLLMClient(s.llm_model, s.llm_timeout_s, s.llm_num_retries)
+            llm = LiteLLMClient(
+                s.llm_models,
+                s.llm_timeout_s,
+                s.llm_num_retries,
+                backoff_base_s=s.llm_backoff_base_s,
+                backoff_cap_s=s.llm_backoff_cap_s,
+            )
         before = meter.total if meter else 0.0
         result = run_case(case, llm, threshold, intent)
         if meter:
@@ -159,7 +165,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--mode", choices=["offline", "live"], default="offline")
     ap.add_argument("--cases", type=Path, default=EVALS_DIR / "cases.jsonl")
-    ap.add_argument("--thresholds", type=Path, default=EVALS_DIR / "thresholds.json")
+    ap.add_argument(
+        "--thresholds",
+        type=Path,
+        default=None,
+        help="default: thresholds.json offline, thresholds.live.json live",
+    )
     ap.add_argument("--out", type=Path, default=EVALS_DIR / "results")
     ap.add_argument(
         "--classifier",
@@ -194,7 +205,10 @@ def main(argv: list[str] | None = None) -> int:
     metrics = compute_metrics(results)
     if meter:
         metrics["cost_per_request_usd"] = meter.total / len(results) if results else 0.0
-    problems = check_thresholds(metrics, json.loads(args.thresholds.read_text()))
+    thresholds = args.thresholds or EVALS_DIR / (
+        "thresholds.live.json" if args.mode == "live" else "thresholds.json"
+    )
+    problems = check_thresholds(metrics, json.loads(thresholds.read_text()))
     write_results(args.out, args.mode, metrics, results, problems)
 
     for k, v in metrics.items():

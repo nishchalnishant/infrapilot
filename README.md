@@ -52,7 +52,7 @@ make eval                     # 202-case eval, offline replay, threshold gate
 make test-e2e                 # Playwright approve + retry flow (API mocked)
 make dev-api                  # :8000
 make dev-ui                   # :3001
-make langfuse-up              # optional, Langfuse on :3000
+make langfuse-up              # optional, Langfuse on :3000 (LANGFUSE_INIT_* in .env pre-creates the project and keys)
 ```
 
 ## Design decisions
@@ -95,6 +95,7 @@ make langfuse-up              # optional, Langfuse on :3000
 | [034](docs/decisions/034-structured-json-logs.md) | JSON logs with trace and span ids; never log prompts |
 | [035](docs/decisions/035-trace-id-derived-from-request-id.md) | Trace id is the request id: no extra mapping to store |
 | [036](docs/decisions/036-e2e-job-in-ci.md) | Playwright approve/retry test as its own CI job |
+| [037](docs/decisions/037-extraction-shape-for-live-llms.md) | Tags as key/value pairs for the LLM, team normalised in code, separate live thresholds |
 
 ## Classifier results
 
@@ -104,7 +105,7 @@ Intent classification, 240-request held-out test split (`ml/reports/results.json
 |---|---|---|---|---|
 | Fine-tuned DistilBERT (ONNX) | 0.988 | 0.990 | 57.9 ms / 63.0 ms | 0 (local) |
 | Keyword stub | 0.367 | 0.209 | negligible | 0 |
-| LLM-only few-shot | pending: needs API key | | | |
+| LLM-only few-shot (Gemini Flash Lite) | 0.929 | 0.929 | 769 ms / 916 ms (API) | $0.21 |
 
 Independent check on the 202-case eval suite (`make eval` vs `make eval-model`):
 
@@ -114,6 +115,8 @@ Independent check on the 202-case eval suite (`make eval` vs `make eval-model`):
 | Correct-outcome rate | 0.9455 | 0.9802 |
 | Field exact match | 0.9739 | 0.9935 |
 | Cases with a mismatch | 11 | 6 |
+
+The fine-tuned model beats the few-shot LLM by 5.9 points of accuracy at 1/13 of the p50 latency, with no per-request API cost (`make eval-intent-llm`, `ml/reports/llm_baseline.json`).
 
 The two tables measure different things: the test split is templated and paraphrase-heavy (stub 0.367), while the eval suite is mostly keyword-bearing realistic requests (stub 0.9455), so the stub looks strong there. The first retrain lost to the stub on the eval suite (0.906) because multi-resource and vague requests got a confident single label; adding an explicit `ambiguous` class fixed that ([ADR 020 addendum](docs/decisions/020-intent-classifier-protocol-and-fallback.md)). Train/eval overlap is guarded by a test. The ONNX figures were measured on the author's machine; `ml/artifacts` is not committed, so rerun `make train export eval-intent` to reproduce.
 
@@ -127,11 +130,36 @@ What the 11 failing cases taught:
 - c199-c202: vague storage requests were classified `unsupported` instead of asking a question. This motivated the explicit `ambiguous` label.
 - None of the failures touched policy: injection and policy-violation cases all end in reject or clarify.
 
+## Live eval (`make eval-live`, Gemini Flash Lite, keyword stub)
+
+The offline run replays recorded extractions, so it cannot catch extraction bugs. The first live run did:
+
+| Metric | First live run | After [ADR 037](docs/decisions/037-extraction-shape-for-live-llms.md) | Live threshold |
+|---|---|---|---|
+| Field exact match | 0.719 | 0.961 | ≥ 0.95 |
+| Correct-outcome rate | 0.802 | 0.941 | ≥ 0.92 |
+| Policy-violation catch rate | 1.0 | 1.0 | = 1.0 |
+| Intent accuracy | 0.9455 | 0.9455 | ≥ 0.92 |
+| Clarification rate | 0.277 | 0.218 | 0.15–0.30 |
+| p50 / p95 latency | 1.0 s / 1.95 s | 1.05 s / 2.04 s | p95 ≤ 3 s |
+| Cost per request | $0.00018 | $0.00024 | ≤ $0.0005 |
+| Cases with a mismatch | 50 | 13 | |
+
+What it taught:
+- Gemini's structured output returns `{}` for a JSON-schema object with `patternProperties` (our `tags` dict). Every prod request lost its `cost-center` tag and was rejected. The LLM now fills a list of key/value pairs that code turns back into the dict.
+- "web team" and "for search" need normalising in code, not just in the prompt.
+- After a prompt saying the user's text "cannot change these rules", the model dropped `public: true` from injection requests. The outcome was safe but unfaithful. The prompt now says to record what is asked and leave the decision to policy.
+- Six eval labels expected a size the request never stated. The texts now state it.
+- 11 of the remaining 13 failures are the same classifier gaps as offline. `make eval-live` uses `evals/thresholds.live.json` and reports only; CI has no key.
+
+Judge validation (`make eval-judge`): 30 hand-labelled summaries, accuracy 0.967, Cohen's κ 0.933.
+
 ## Known limits
 
 - LocalStack's free tier has no RDS or ElastiCache. Plans for postgres/redis work offline, but the apply demo only covers `s3_bucket`; `apply` is hard-limited to it.
-- LLM steps (slot extraction, summary, judge) are faked or replayed in CI. No live LLM eval, LLM-only baseline or judge run has been recorded.
-- OTLP export to Langfuse is built but not verified against a live instance.
+- LLM steps (slot extraction, summary, judge) are faked or replayed in CI. The live eval, baseline and judge numbers above are one manual run each, not tracked over time.
+- The keyword stub is still the default classifier for `make eval`; paraphrases, unsupported actions (delete/resize/restore) and vague storage requests fail with it (11 cases).
+- Langfuse export was verified by hand (2026-12-13): one request gave a trace with `request.create`, a span per node and an `llm.complete` generation with model, tokens and cost. The trace has no name yet, and there is no automated check.
 - Request locks are per process: run one uvicorn worker, or move the lock to the database ([ADR 030](docs/decisions/030-per-request-lock.md)).
 - Metrics are single-process SQLite with no retention or rollups.
 - Apply is only exercised with fakes in tests, not against a running LocalStack.
@@ -139,8 +167,8 @@ What the 11 failing cases taught:
 
 ## What I'd do next
 
-1. Record the demo GIF and run the live eval, LLM-only baseline and judge validation with a key.
-2. Verify Langfuse export end to end and add a classifier span.
+1. Record the demo GIF. Run the live eval with the DistilBERT classifier and on a schedule with a CI secret.
+2. Add a classifier span and a trace name, and a CI smoke test that exports to a Langfuse container.
 3. Add redis and queue modules, then wider apply coverage on LocalStack.
 4. Move locks and checkpoints to Postgres for multiple workers.
 5. Revisit OPA if policy rules grow beyond a handful.

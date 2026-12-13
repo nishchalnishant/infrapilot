@@ -9,7 +9,8 @@ Hard rule: never copy code, configs, names or internal details from any employer
 ## Current status
 
 - **Milestones 1-8 are all built.** See `docs/milestones.md` and `docs/interview-prep.md`.
-- **Pending a key or manual step:** LLM-only classifier baseline row; live LLM eval and judge runs; record `docs/demo.gif`; verify OTLP export against a live Langfuse; Nis's review and rewrite of the agent-written [I write it] parts (`policy.py`, judge prompt, `ml/train.py`, `ui/lib/useEventStream.ts`); Nis's answers to the learning checks.
+- **Live runs done 2026-12-13** (ADR 037): LLM-only baseline, judge validation, live eval, Langfuse trace check. See README.
+- **Pending a manual step:** record `docs/demo.gif`; Nis's review and rewrite of the agent-written [I write it] parts (`policy.py`, judge prompt, `ml/train.py`, `ui/lib/useEventStream.ts`); Nis's answers to the learning checks.
 
 ## Role and working style
 
@@ -151,4 +152,4 @@ Safety requirements to implement and test:
 
 ## 13. Resume line once done (fill the numbers from the real results)
 
-"Built InfraPilot, an open-source agent that turns plain-English infrastructure requests into policy-checked Terraform plans (LangGraph, FastAPI, Next.js). A fine-tuned ModernBERT intent model reached X% accuracy vs Y% for an LLM-only baseline at 1/Z the cost; a 200-case eval suite gates every change in CI; every request is traced end to end."
+"Built InfraPilot, an open-source agent that turns plain-English infrastructure requests into policy-checked Terraform plans (LangGraph, FastAPI, Next.js). A fine-tuned DistilBERT intent model (ONNX on CPU) reached 98.8% accuracy vs 92.9% for an LLM-only baseline at 1/13 the latency and no per-call API cost; a 200-case eval suite gates every change in CI; every request is traced end to end."

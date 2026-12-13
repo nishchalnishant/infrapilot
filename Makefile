@@ -4,6 +4,8 @@ SHELL := /bin/bash
 LANGFUSE_VERSION ?= v3.227.1
 LANGFUSE_DIR := observability/langfuse
 STACK ?= postgres
+# Live targets read provider keys from the repo-root .env (git-ignored) when it exists.
+ENV_FILE := $(if $(wildcard .env),--env-file ../.env,)
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -41,10 +43,10 @@ eval-model: ## Offline eval with the fine-tuned intent model (needs make train e
 	cd api && uv run python -m infrapilot.evals.run --classifier model
 
 eval-live: ## Eval against the real LLM (needs a provider key)
-	cd api && uv run python -m infrapilot.evals.run --mode live
+	cd api && uv run $(ENV_FILE) python -m infrapilot.evals.run --mode live
 
 eval-judge: ## Validate the summary judge against hand labels (needs a key)
-	cd api && uv run python -m infrapilot.evals.judge
+	cd api && uv run $(ENV_FILE) python -m infrapilot.evals.judge
 
 lint: ## Lint and format-check everything
 	cd api && uv run ruff check . && uv run ruff format --check .
@@ -63,7 +65,7 @@ langfuse-up: ## Start self-hosted Langfuse on :3000 from its upstream compose fi
 	mkdir -p $(LANGFUSE_DIR)
 	curl -fsSL https://raw.githubusercontent.com/langfuse/langfuse/$(LANGFUSE_VERSION)/docker-compose.yml \
 		-o $(LANGFUSE_DIR)/docker-compose.yml
-	docker compose -p langfuse -f $(LANGFUSE_DIR)/docker-compose.yml up -d
+	docker compose -p langfuse $(if $(wildcard .env),--env-file .env,) -f $(LANGFUSE_DIR)/docker-compose.yml up -d
 	@echo "Langfuse: http://localhost:3000"
 
 langfuse-down: ## Stop Langfuse
@@ -87,7 +89,7 @@ eval-intent: ## Test-set metrics, confusion matrix and CPU latency into ml/repor
 	cd ml && uv run python evaluate.py
 
 eval-intent-llm: ## LLM-only few-shot baseline (needs GEMINI_API_KEY)
-	cd ml && uv run python llm_baseline.py
+	cd ml && uv run $(ENV_FILE) python llm_baseline.py
 
 test-ml: ## ML unit tests
 	cd ml && uv run pytest -q

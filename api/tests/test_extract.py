@@ -63,3 +63,41 @@ def test_injected_public_flag_is_extracted_not_hidden():
 def test_output_outside_schema_raises(bad):
     with pytest.raises(ValidationError):
         make_extract_slots(FakeLLM(bad))(STATE)
+
+
+def test_tags_schema_is_a_list_of_pairs_not_an_object():
+    # Gemini returns {} for an object with patternProperties (ADR 037).
+    tags = draft_model(ResourceType.POSTGRES).model_json_schema()["properties"]["tags"]
+    assert "patternProperties" not in str(tags)
+    assert any(branch.get("type") == "array" for branch in tags["anyOf"])
+
+
+def test_tag_pairs_become_a_dict_with_clean_keys():
+    llm = FakeLLM({"tags": [{"key": " Cost-Center ", "value": " cc-42 "}]})
+    update = make_extract_slots(llm)(STATE)
+    assert update["slots"]["tags"] == {"cost-center": "cc-42"}
+
+
+def test_tag_as_object_is_rejected():
+    with pytest.raises(ValidationError):
+        make_extract_slots(FakeLLM({"tags": {"cost-center": "cc-42"}}))(STATE)
+
+
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [
+        ("web", "web"),
+        ("web team", "web"),
+        ("the Web Team", "web"),
+        ("Data Platform", "data-platform"),
+        ("data_platform", "data-platform"),
+        ("team", "team"),
+    ],
+)
+def test_team_is_normalised(raw, clean):
+    update = make_extract_slots(FakeLLM({"team": raw}))(STATE)
+    assert update["slots"]["team"] == clean
+
+
+def test_empty_tag_list_is_dropped():
+    assert "tags" not in make_extract_slots(FakeLLM({"tags": []}))(STATE)["slots"]

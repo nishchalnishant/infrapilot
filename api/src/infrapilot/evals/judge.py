@@ -119,7 +119,13 @@ def main() -> int:
         print("judge validation skipped: no LLM provider key in the environment.")
         return 0
     s = get_settings()
-    llm = LiteLLMClient(s.llm_model, s.llm_timeout_s, s.llm_num_retries)
+    llm = LiteLLMClient(
+        s.llm_models,
+        s.llm_timeout_s,
+        s.llm_num_retries,
+        backoff_base_s=s.llm_backoff_base_s,
+        backoff_cap_s=s.llm_backoff_cap_s,
+    )
     result = run_labels(llm, load_labels(EVALS_DIR / "judge_labels.jsonl"))
     print(json.dumps(result, indent=2))
     return 0
