@@ -21,3 +21,22 @@
 ## 2. Graph without ML (next)
 
 Before starting: Claude explains the plan and waits for a go-ahead. Expected pieces: resource-type Pydantic models, a keyword stub classifier, slot extraction with structured output, validation, policy rules, tfvars renderer, a `terraform_plan` node built from the integration test, an approval interrupt with SQLite checkpoints, and unit tests per node.
+
+## 5. Evals (built in parallel; agent-written, Nis to review)
+
+**Built**
+- `evals/cases.jsonl`: 202 labelled cases (generator `evals/build_cases.py`), tags per CLAUDE.md section 6 (ADR 027).
+- `python -m infrapilot.evals.run` / `make eval`: offline replay mode (CI, no key) and live mode (needs a key). Writes `evals/results/latest.{json,md}` (ADR 024).
+- `evals/thresholds.json` gate, run in the CI `api` job (ADR 025). Policy-violation catch rate must be 1.0.
+- `evals/judge.py` + `evals/judge_labels.jsonl` (30 labels): `make eval-judge` reports accuracy and Cohen's kappa (ADR 026). The judge prompt is an agent draft of an [I write it] part.
+- 17 unit tests in `api/tests/test_evals.py`.
+
+**Offline baseline (keyword stub classifier, 2026-12-13)**
+202 cases: intent accuracy 0.9455, field exact match 0.9739, correct-outcome 0.9455, policy catch 1.0, clarification rate 0.2129, p50 1.7 ms, p95 3.5 ms, cost 0. The 11 misses are intentional stub gaps (paraphrases without keywords, unsupported actions on databases, keyword-less ambiguous requests) for M4 to fix.
+
+**Learning check**
+1. Offline mode replays the recorded extraction. What does that let you test, and what can it never tell you about the extractor?
+2. Why must policy-violation catch rate be exactly 1.0 while intent accuracy only needs a margin? What would you do if one injection case slipped through?
+3. Cohen's kappa vs accuracy: with 27 faithful and 3 unfaithful labels, a judge that always says "faithful" scores 90% accuracy. What is its kappa, and why does that matter?
+4. The suite keeps 11 cases that currently fail. Argue for and against that, and say when you would raise the thresholds.
+5. Live-mode gate failures don't change the exit code. Why, and what would you add to still catch a real regression there?
