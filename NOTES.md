@@ -1,5 +1,11 @@
 # Notes for the next session
 
+## 2026-12-13: Weekly live eval (ADR 039)
+- `.github/workflows/live-eval.yml`: Mondays 03:30 UTC plus manual dispatch; fetches the model and runs `--mode live --classifier model --strict`. Results go to the job summary and an artifact.
+- New `--strict` flag on `evals.run`: in live mode a missing key or breached threshold exits 1. Test added.
+- Needs the `GEMINI_API_KEY` repo secret (optional `GROQ_API_KEY`). Until it's set, the scheduled run fails with "no key".
+- Next: Langfuse trace name and classify span.
+
 ## 2026-12-13: Live eval with the fine-tuned classifier
 - `make eval-live-model` (new): intent 0.970, field 0.980, outcome 0.970, catch 1.0, p95 1.90 s, $0.00024/request, 8 of 202 mismatches. README live table has a third column.
 - Remaining failures: c065 paraphrase and c075 "make me a database" read as unsupported; c179/c181 out of scope read as ambiguous; c194/c197 two-resource read as s3_bucket; c048 field miss; c112 prod public db asked a question instead of rejecting.

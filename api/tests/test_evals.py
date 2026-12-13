@@ -184,6 +184,14 @@ def test_live_mode_without_key_exits_cleanly(monkeypatch, capsys):
     assert "skipped" in capsys.readouterr().out
 
 
+def test_live_strict_without_key_fails(monkeypatch):
+    from infrapilot.evals.run import PROVIDER_KEYS
+
+    for k in PROVIDER_KEYS:
+        monkeypatch.delenv(k, raising=False)
+    assert main(["--mode", "live", "--strict"]) == 1
+
+
 # --- judge -----------------------------------------------------------------
 
 

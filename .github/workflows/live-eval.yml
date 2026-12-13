@@ -1,0 +1,42 @@
+# Weekly live eval against the real LLM with the fine-tuned classifier.
+# Fails (and GitHub emails the owner) if a live threshold is breached or the key is missing.
+# Needs the GEMINI_API_KEY repository secret; GROQ_API_KEY is optional (fallback provider). See ADR 039.
+name: Live eval
+
+on:
+  schedule:
+    - cron: "30 3 * * 1" # Mondays 03:30 UTC (09:00 IST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/cache@v5
+        with:
+          path: ml/artifacts/intent-onnx
+          key: intent-model-v1
+      - run: ../scripts/fetch_model.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: uv sync --frozen --extra intent
+      - run: uv run python -m infrapilot.evals.run --mode live --classifier model --strict
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      - run: cat ../evals/results/latest.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: live-eval-results
+          path: evals/results/

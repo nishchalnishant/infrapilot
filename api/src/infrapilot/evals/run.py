@@ -178,6 +178,11 @@ def main(argv: list[str] | None = None) -> int:
         default="keyword",
         help="intent classifier: keyword stub (default, CI) or the fine-tuned ONNX model",
     )
+    ap.add_argument(
+        "--strict",
+        action="store_true",
+        help="live mode: a missing key or a breached threshold exits 1 (scheduled job)",
+    )
     args = ap.parse_args(argv)
 
     intent = None
@@ -191,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "live":
         if not any(os.environ.get(k) for k in PROVIDER_KEYS):
             print("live eval skipped: no LLM provider key in the environment.")
-            return 0
+            return 1 if args.strict else 0
         import litellm
 
         meter = CostMeter()
@@ -219,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     if problems:
         print("GATE FAILED:\n  " + "\n  ".join(problems))
-        return 1 if args.mode == "offline" else 0
+        return 1 if args.mode == "offline" or args.strict else 0
     print("gate passed")
     return 0
 
