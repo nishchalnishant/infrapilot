@@ -54,4 +54,25 @@ langfuse-up: ## Start self-hosted Langfuse on :3000 from its upstream compose fi
 langfuse-down: ## Stop Langfuse
 	docker compose -p langfuse -f $(LANGFUSE_DIR)/docker-compose.yml down
 
-.PHONY: help install up down dev-api dev-ui test test-integration lint fmt plan langfuse-up langfuse-down
+.PHONY: help install up down dev-api dev-ui test test-integration lint fmt plan langfuse-up langfuse-down ml-install data train export eval-intent eval-intent-llm test-ml
+
+ml-install: ## Install the ML environment (torch, transformers; kept out of the API)
+	cd ml && uv sync
+
+data: ## Rebuild the intent dataset and its 80/20 split (deterministic)
+	cd ml/data && python3 build_dataset.py
+
+train: ## Fine-tune DistilBERT on ml/data/train.jsonl -> ml/artifacts/distilbert-intent
+	cd ml && uv run python train.py
+
+export: ## Export to ONNX -> ml/artifacts/intent-onnx (the API loads this if present)
+	cd ml && uv run python export.py
+
+eval-intent: ## Test-set metrics, confusion matrix and CPU latency into ml/reports
+	cd ml && uv run python evaluate.py
+
+eval-intent-llm: ## LLM-only few-shot baseline (needs GEMINI_API_KEY)
+	cd ml && uv run python llm_baseline.py
+
+test-ml: ## ML unit tests
+	cd ml && uv run pytest -q

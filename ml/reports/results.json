@@ -1,0 +1,110 @@
+{
+  "keyword": {
+    "n": 206,
+    "accuracy": 0.4077669902912621,
+    "macro_f1": 0.24345163877327622,
+    "p50_ms": 0.0018749851733446121,
+    "p95_ms": 0.004375120624899864,
+    "errors": [
+      [
+        "I need one message queue owned by billing in stage medium virginia 14 day retention",
+        "queue",
+        "unsupported"
+      ],
+      [
+        "create one queue with a dead letter queue owned by notifications in prod ap-south-1 fifo",
+        "queue",
+        "unsupported"
+      ],
+      [
+        "stand up a new in-memory cache for the payments team in the sandbox",
+        "redis",
+        "unsupported"
+      ],
+      [
+        "hey, can you make one queue with a dead letter queue in qa xl",
+        "queue",
+        "unsupported"
+      ],
+      [
+        "spin up a network with two public and two private subnets, staging",
+        "vpc",
+        "unsupported"
+      ],
+      [
+        "launch a fresh vm for platform in dev small!",
+        "vm",
+        "unsupported"
+      ],
+      [
+        "ec2 please. dev. team platform.",
+        "vm",
+        "unsupported"
+      ],
+      [
+        "create an iam role with a trust policy for ecs tasks",
+        "iam_role",
+        "unsupported"
+      ],
+      [
+        "urgent: can you make one assumable role in staging eu-west-1 to read from s3",
+        "iam_role",
+        "s3_bucket"
+      ],
+      [
+        "set up a dead-letter queue and a main queue for the billing worker",
+        "queue",
+        "unsupported"
+      ],
+      [
+        "can you make a new vpc with subnets for hr in development t3.medium cidr 10.0.0.0/16",
+        "vpc",
+        "unsupported"
+      ],
+      [
+        "need an mx record for the support mailbox",
+        "dns_record",
+        "unsupported"
+      ],
+      [
+        "set up a new isolated network for inventory 2 vCPU",
+        "vpc",
+        "unsupported"
+      ],
+      [
+        "build a new cname record owned by platform in stage small ttl 60.",
+        "dns_record",
+        "unsupported"
+      ],
+      [
+        "quick one: spin up a fresh hostname mumbai pointing at the load balancer",
+        "dns_record",
+        "unsupported"
+      ]
+    ]
+  },
+  "finetuned_onnx": {
+    "n": 206,
+    "accuracy": 0.9854368932038835,
+    "macro_f1": 0.9861274317796058,
+    "p50_ms": 52.81566653866321,
+    "p95_ms": 54.747584043070674,
+    "errors": [
+      [
+        "I need to store parquet files somewhere cheap and durable, dev",
+        "s3_bucket",
+        "unsupported"
+      ],
+      [
+        "new compute node for the research team, medium",
+        "vm",
+        "vpc"
+      ],
+      [
+        "need a box to host the legacy app, prod, finance team",
+        "vm",
+        "s3_bucket"
+      ]
+    ]
+  }
+}
