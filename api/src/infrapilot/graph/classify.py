@@ -5,6 +5,7 @@ signature, so the graph and its tests don't change.
 import re
 
 from infrapilot.graph.state import GraphState, Outcome
+from infrapilot.intent import IntentClassifier
 from infrapilot.resources import ResourceType
 
 KEYWORDS: dict[ResourceType, tuple[str, ...]] = {
@@ -51,3 +52,45 @@ def classify(state: GraphState) -> GraphState:
     # Low confidence is not an outcome: the router compares it to the configured
     # threshold and sends the run to clarify.
     return {"resource_type": resource_type, "confidence": confidence}
+
+
+def make_classify(intent: IntentClassifier | None, threshold: float = 0.7):
+    """The classify node: the fine-tuned model if one is loaded, else the keyword stub.
+
+    The model predicts more labels than we have Terraform modules for. A label without a
+    module (redis, vm, ...) is a recognised-but-unsupported request: it ends in reject
+    with a specific reason, never in a wrong module (ADR 020).
+    """
+    if intent is None:
+        return classify
+
+    def predict(text: str) -> tuple[ResourceType | None, str, float]:
+        label, conf = intent.predict(text)
+        try:
+            return ResourceType(label), label, conf
+        except ValueError:
+            return None, label, conf
+
+    def classify_with_model(state: GraphState) -> GraphState:
+        # Same rule as the stub: a clarifying answer is the best signal, else the request.
+        answers = state.get("answers", [])
+        rt, label, conf = predict(answers[-1]) if answers else (None, "unsupported", 0.0)
+        if rt is None or conf < threshold:
+            rt, label, conf = predict(state["request"])
+        if rt is None:
+            supported = ", ".join(r.value for r in ResourceType)
+            known = label != "unsupported"
+            reason = (
+                f"I recognised a {label} request, but I can't create that yet."
+                if known
+                else "Unsupported request."
+            )
+            return {
+                "resource_type": None,
+                "confidence": conf,
+                "outcome": Outcome.REJECT,
+                "reason": f"{reason} I can create: {supported}.",
+            }
+        return {"resource_type": rt, "confidence": conf}
+
+    return classify_with_model

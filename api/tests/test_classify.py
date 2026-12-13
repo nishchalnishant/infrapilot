@@ -1,6 +1,6 @@
 import pytest
 
-from infrapilot.graph.classify import AMBIGUOUS, CONFIDENT, classify, score
+from infrapilot.graph.classify import AMBIGUOUS, CONFIDENT, classify, make_classify, score
 from infrapilot.graph.state import Outcome
 from infrapilot.resources import ResourceType
 
@@ -40,3 +40,60 @@ def test_unsupported_request_is_rejected_with_reason():
 def test_supported_request_sets_no_outcome():
     update = classify({"request": "an s3 bucket please"})
     assert update == {"resource_type": ResourceType.S3_BUCKET, "confidence": CONFIDENT}
+
+
+class FakeIntent:
+    def __init__(self, label: str, confidence: float):
+        self.label, self.confidence = label, confidence
+        self.seen: list[str] = []
+
+    def predict(self, text: str) -> tuple[str, float]:
+        self.seen.append(text)
+        return self.label, self.confidence
+
+
+def test_model_label_with_module_sets_resource_type():
+    node = make_classify(FakeIntent("postgres", 0.97))
+    assert node({"request": "a db"}) == {"resource_type": ResourceType.POSTGRES, "confidence": 0.97}
+
+
+def test_model_low_confidence_keeps_type_so_router_can_clarify():
+    update = make_classify(FakeIntent("s3_bucket", 0.4))({"request": "storage thing"})
+    assert update["resource_type"] is ResourceType.S3_BUCKET
+    assert update["confidence"] == 0.4
+    assert "outcome" not in update
+
+
+def test_model_label_without_module_is_rejected_with_specific_reason():
+    update = make_classify(FakeIntent("redis", 0.99))({"request": "a redis cache"})
+    assert update["resource_type"] is None
+    assert update["outcome"] is Outcome.REJECT
+    assert "redis" in update["reason"]
+    assert "postgres" in update["reason"]  # lists what is supported
+
+
+def test_model_unsupported_is_rejected():
+    update = make_classify(FakeIntent("unsupported", 0.95))({"request": "tell me a joke"})
+    assert update["outcome"] is Outcome.REJECT
+    assert update["reason"].startswith("Unsupported request.")
+
+
+def test_model_scores_the_last_answer_first():
+    fake = FakeIntent("postgres", 0.95)
+    make_classify(fake)({"request": "a thing", "answers": ["a postgres database"]})
+    assert fake.seen == ["a postgres database"]
+
+
+def test_no_intent_falls_back_to_keyword_stub():
+    assert make_classify(None) is classify
+
+
+def test_graph_uses_the_injected_intent_classifier():
+    from fakes import FakeLLM, FakeRunner
+
+    from infrapilot.graph.build import build_graph
+
+    graph = build_graph(FakeLLM(), FakeRunner(), 0.7, intent=FakeIntent("vm", 0.99))
+    out = graph.invoke({"request": "I need a vm"})
+    assert out["outcome"] is Outcome.REJECT
+    assert "vm" in out["reason"]

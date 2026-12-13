@@ -39,18 +39,28 @@ def default_graph_factory(settings: Settings) -> GraphFactory:
     def get_graph():
         from infrapilot.graph.build import build_graph
         from infrapilot.graph.checkpoint import open_checkpointer
+        from infrapilot.intent import load_intent_classifier
         from infrapilot.llm import LiteLLMClient
         from infrapilot.terraform import TerraformRunner
 
         return build_graph(
-            LiteLLMClient(settings.llm_model, settings.llm_timeout_s, settings.llm_num_retries),
+            LiteLLMClient(
+                settings.llm_models,
+                settings.llm_timeout_s,
+                settings.llm_num_retries,
+                backoff_base_s=settings.llm_backoff_base_s,
+                backoff_cap_s=settings.llm_backoff_cap_s,
+            ),
             TerraformRunner(
                 settings.terraform_bin,
                 settings.terraform_timeout_s,
                 settings.terraform_plugin_cache_dir,
+                localstack_url=settings.localstack_url,
+                init_retries=settings.terraform_init_retries,
             ),
             settings.classify_threshold,
             checkpointer=open_checkpointer(settings.checkpoint_db),
+            intent=load_intent_classifier(settings.intent_model_dir),
         )
 
     return get_graph

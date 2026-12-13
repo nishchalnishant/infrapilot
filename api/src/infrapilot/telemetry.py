@@ -15,6 +15,7 @@ import contextvars
 import functools
 import json
 import logging
+import secrets
 import time
 import uuid
 from collections.abc import Callable, Iterator
@@ -36,7 +37,10 @@ def tracer() -> trace.Tracer:
 
 
 def request_id_to_trace_id(request_id: str) -> int:
-    return uuid.UUID(request_id).int
+    try:
+        return uuid.UUID(request_id).int
+    except ValueError:  # non-UUID ids (tests): stable derived id
+        return uuid.uuid5(uuid.NAMESPACE_OID, request_id).int
 
 
 def trace_id_to_request_id(trace_id: int) -> str:
@@ -95,7 +99,7 @@ def request_span(request_id: str, name: str) -> Iterator[trace.Span]:
         NonRecordingSpan(
             SpanContext(
                 trace_id=request_id_to_trace_id(request_id),
-                span_id=int.from_bytes(uuid.uuid4().bytes[:8]) or 1,
+                span_id=secrets.randbits(64) or 1,
                 is_remote=True,
                 trace_flags=TraceFlags(TraceFlags.SAMPLED),
             )
@@ -108,6 +112,17 @@ def request_span(request_id: str, name: str) -> Iterator[trace.Span]:
         except Exception as e:
             span.set_attribute("infrapilot.failure_reason", type(e).__name__)
             raise
+
+
+def annotate_view(sp: trace.Span, view: Any) -> None:
+    """Copy the outcome of a RequestView onto the request span (metrics read these)."""
+    sp.set_attribute("infrapilot.status", view.status)
+    if view.outcome:
+        sp.set_attribute("infrapilot.outcome", str(getattr(view.outcome, "value", view.outcome)))
+    if view.outcome in ("error", "reject") and view.reason:
+        sp.set_attribute("infrapilot.failure_reason", f"{view.outcome}: {view.reason}"[:120])
+    elif view.status == "failed":
+        sp.set_attribute("infrapilot.failure_reason", "node_crashed")
 
 
 @contextlib.contextmanager

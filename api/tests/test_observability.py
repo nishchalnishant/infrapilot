@@ -74,14 +74,19 @@ def test_one_trace_per_request_with_node_and_llm_spans(tmp_path):
         "node.policy_check",
         "node.render_tfvars",
         "node.terraform_plan",
+        "node.summarise",
         "node.await_approval",
     ]
     root = by_name["request.create"]
     assert root.parent is not None and root.parent.is_remote  # trace id injected, no real parent
     assert all(s.parent is not None for s in finished)
     # LLM span is a child of the extract_slots node span.
-    llm = by_name["llm.complete"]
-    assert llm.parent.span_id == by_name["node.extract_slots"].context.span_id
+    llm = next(
+        s
+        for s in finished
+        if s.name == "llm.complete"
+        and s.parent.span_id == by_name["node.extract_slots"].context.span_id
+    )
     a = llm.attributes
     assert a["gen_ai.request.model"] == "gemini/test-model"
     assert a["gen_ai.system"] == "gemini"
@@ -158,15 +163,15 @@ def test_metrics_endpoint_aggregates_requests(tmp_path):
     m = client.get("/metrics").json()
     assert m["total_requests"] == 2
     assert sum(d["count"] for d in m["requests_per_day"]) == 2
-    assert m["outcome_mix"] == {"plan": 2}
+    assert m["outcome_mix"] == {"plan": 1, "error": 1}  # postgres apply is refused (M3)
     assert {"classify", "extract_slots", "terraform_plan"} <= set(m["node_latency_ms"])
     assert m["node_latency_ms"]["classify"]["count"] == 2
     assert m["node_latency_ms"]["classify"]["p95"] >= m["node_latency_ms"]["classify"]["p50"]
-    assert m["cost"]["llm_calls"] == 2
-    assert m["cost"]["total_usd"] == 0.0008
-    assert m["cost"]["per_request_usd"] == 0.0004
+    assert m["cost"]["llm_calls"] == 4  # extract_slots + summarise per request
+    assert m["cost"]["total_usd"] == 0.0016
+    assert m["cost"]["per_request_usd"] == 0.0008
     assert m["cost"]["by_model"][0]["model"] == "gemini/test-model"
-    assert m["top_failure_reasons"] == []
+    assert [r["count"] for r in m["top_failure_reasons"]] == [1]  # the refused apply
 
 
 def test_metrics_record_failure_reasons(tmp_path):
