@@ -1,5 +1,10 @@
 # Notes for the next session
 
+## 2026-12-13: Live eval with the fine-tuned classifier
+- `make eval-live-model` (new): intent 0.970, field 0.980, outcome 0.970, catch 1.0, p95 1.90 s, $0.00024/request, 8 of 202 mismatches. README live table has a third column.
+- Remaining failures: c065 paraphrase and c075 "make me a database" read as unsupported; c179/c181 out of scope read as ambiguous; c194/c197 two-resource read as s3_bucket; c048 field miss; c112 prod public db asked a question instead of rejecting.
+- Next: scheduled live eval workflow (needs a GEMINI_API_KEY Actions secret), Langfuse trace name and classify span.
+
 ## 2026-12-13: Intent model published (ADR 038)
 - Retrained (seed 13): val macro F1 0.9353, test acc 0.988 / macro F1 0.990. Same as the published run.
 - Release `intent-model-v1`: `intent-onnx.tar.gz` + `.sha256`. `make fetch-model` (scripts/fetch_model.sh) downloads, checks and unpacks it.

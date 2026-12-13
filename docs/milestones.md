@@ -122,4 +122,5 @@ Added the `ambiguous` label plus unsupported engine/action seeds, retrained. Tes
 - First live eval: field match 0.719, correct outcome 0.802, 50 mismatches. Causes: Gemini structured output dropped the `tags` dict (`patternProperties`), team names not normalised, six eval labels expected an unstated size.
 - Fixes: tags as `{key, value}` pairs converted in code, `normalise_team`, prompt rule to record injection asks for policy to judge, sized policy cases, `evals/thresholds.live.json`, Makefile loads `.env`.
 - Final live eval: intent 0.9455, field 0.961, outcome 0.941, policy catch 1.0, clarification 0.218, p95 2.04 s, $0.00024 per request, 13 mismatches (11 classifier misses).
+- Live eval with the fine-tuned DistilBERT (`make eval-live-model`, after ADR 038): intent 0.970, field 0.980, outcome 0.970, policy catch 1.0, p95 1.90 s, 8 mismatches (6 classifier errors).
 - Question for Nis: the offline replay passed while live field match was 0.72. What does the replay actually test, and what would you change so a schema bug like the tags one shows up in CI without a key?

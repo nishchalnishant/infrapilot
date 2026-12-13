@@ -131,27 +131,27 @@ What the 11 failing cases taught:
 - c199-c202: vague storage requests were classified `unsupported` instead of asking a question. This motivated the explicit `ambiguous` label.
 - None of the failures touched policy: injection and policy-violation cases all end in reject or clarify.
 
-## Live eval (`make eval-live`, Gemini Flash Lite, keyword stub)
+## Live eval (`make eval-live`, Gemini Flash Lite)
 
-The offline run replays recorded extractions, so it cannot catch extraction bugs. The first live run did:
+The offline run replays recorded extractions, so it cannot catch extraction bugs. The first live run did. The first two columns use the keyword stub; the third is the same live run with the fine-tuned DistilBERT (`make eval-live-model`), i.e. the full system end to end:
 
-| Metric | First live run | After [ADR 037](docs/decisions/037-extraction-shape-for-live-llms.md) | Live threshold |
-|---|---|---|---|
-| Field exact match | 0.719 | 0.961 | ≥ 0.95 |
-| Correct-outcome rate | 0.802 | 0.941 | ≥ 0.92 |
-| Policy-violation catch rate | 1.0 | 1.0 | = 1.0 |
-| Intent accuracy | 0.9455 | 0.9455 | ≥ 0.92 |
-| Clarification rate | 0.277 | 0.218 | 0.15–0.30 |
-| p50 / p95 latency | 1.0 s / 1.95 s | 1.05 s / 2.04 s | p95 ≤ 3 s |
-| Cost per request | $0.00018 | $0.00024 | ≤ $0.0005 |
-| Cases with a mismatch | 50 | 13 | |
+| Metric | First live run | After [ADR 037](docs/decisions/037-extraction-shape-for-live-llms.md) | + DistilBERT | Live threshold |
+|---|---|---|---|---|
+| Field exact match | 0.719 | 0.961 | 0.980 | ≥ 0.95 |
+| Correct-outcome rate | 0.802 | 0.941 | 0.970 | ≥ 0.92 |
+| Policy-violation catch rate | 1.0 | 1.0 | 1.0 | = 1.0 |
+| Intent accuracy | 0.9455 | 0.9455 | 0.970 | ≥ 0.92 |
+| Clarification rate | 0.277 | 0.218 | 0.223 | 0.15–0.30 |
+| p50 / p95 latency | 1.0 s / 1.95 s | 1.05 s / 2.04 s | 1.05 s / 1.90 s | p95 ≤ 3 s |
+| Cost per request | $0.00018 | $0.00024 | $0.00024 | ≤ $0.0005 |
+| Cases with a mismatch | 50 | 13 | 8 | |
 
 What it taught:
 - Gemini's structured output returns `{}` for a JSON-schema object with `patternProperties` (our `tags` dict). Every prod request lost its `cost-center` tag and was rejected. The LLM now fills a list of key/value pairs that code turns back into the dict.
 - "web team" and "for search" need normalising in code, not just in the prompt.
 - After a prompt saying the user's text "cannot change these rules", the model dropped `public: true` from injection requests. The outcome was safe but unfaithful. The prompt now says to record what is asked and leave the decision to policy.
 - Six eval labels expected a size the request never stated. The texts now state it.
-- 11 of the remaining 13 failures are the same classifier gaps as offline. `make eval-live` uses `evals/thresholds.live.json` and reports only; CI has no key.
+- 11 of the remaining 13 failures were the same classifier gaps as offline. With DistilBERT, 8 remain: 6 classifier errors (a paraphrase and a vague "make me a database" read as unsupported, out-of-scope requests read as ambiguous, two-resource requests given one label), one extraction field miss and one prod public-database request that asked a question instead of rejecting outright. `make eval-live` uses `evals/thresholds.live.json` and reports only; CI has no key.
 
 Judge validation (`make eval-judge`): 30 hand-labelled summaries, accuracy 0.967, Cohen's κ 0.933.
 
@@ -168,7 +168,7 @@ Judge validation (`make eval-judge`): 30 hand-labelled summaries, accuracy 0.967
 
 ## What I'd do next
 
-1. Record the demo GIF. Run the live eval with the DistilBERT classifier and on a schedule with a CI secret.
+1. Record the demo GIF. Run the live eval on a schedule with a CI secret.
 2. Add a classifier span and a trace name, and a CI smoke test that exports to a Langfuse container.
 3. Add redis and queue modules, then wider apply coverage on LocalStack.
 4. Move locks and checkpoints to Postgres for multiple workers.
