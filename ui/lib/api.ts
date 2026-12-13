@@ -8,7 +8,7 @@ export type Plan = { add: number; change: number; destroy: number; resources: Pl
 // Mirrors the API's RequestView (api/src/infrapilot/request_view.py).
 export type RequestView = {
   id: string;
-  status: "needs_answer" | "needs_approval" | "done";
+  status: "needs_answer" | "needs_approval" | "done" | "failed";
   request: string | null;
   question: string | null;
   resource_type: string | null;
