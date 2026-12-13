@@ -45,6 +45,9 @@ eval-model: ## Offline eval with the fine-tuned intent model (needs make train e
 eval-live: ## Eval against the real LLM (needs a provider key)
 	cd api && uv run $(ENV_FILE) python -m infrapilot.evals.run --mode live
 
+eval-live-model: ## Live eval with the fine-tuned classifier (needs a key and make fetch-model)
+	cd api && uv run $(ENV_FILE) --extra intent python -m infrapilot.evals.run --mode live --classifier model
+
 eval-judge: ## Validate the summary judge against hand labels (needs a key)
 	cd api && uv run $(ENV_FILE) python -m infrapilot.evals.judge
 
@@ -71,7 +74,7 @@ langfuse-up: ## Start self-hosted Langfuse on :3000 from its upstream compose fi
 langfuse-down: ## Stop Langfuse
 	docker compose -p langfuse -f $(LANGFUSE_DIR)/docker-compose.yml down
 
-.PHONY: fetch-model eval-model help install up down dev-api dev-ui test test-e2e test-integration lint fmt plan langfuse-up langfuse-down ml-install data train export eval-intent eval-intent-llm test-ml
+.PHONY: eval-live-model fetch-model eval-model help install up down dev-api dev-ui test test-e2e test-integration lint fmt plan langfuse-up langfuse-down ml-install data train export eval-intent eval-intent-llm test-ml
 
 ml-install: ## Install the ML environment (torch, transformers; kept out of the API)
 	cd ml && uv sync
