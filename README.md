@@ -183,3 +183,7 @@ infra/      modules/<resource> + stacks/<resource> (AWS provider -> LocalStack)
 evals/      cases.jsonl, thresholds.json, results/
 docs/       decisions/ (ADRs), milestones.md, interview-prep.md
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
