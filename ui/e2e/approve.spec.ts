@@ -64,3 +64,32 @@ test("request, review the plan, approve", async ({ page }) => {
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("outcome")).toContainText("applied");
 });
+
+test("a failed request can be retried from the last checkpoint", async ({ page }) => {
+  await page.route("**/requests/stream", (route) =>
+    route.fulfill({
+      headers,
+      body: sse([
+        ["node_started", { id: ID, node: "terraform_plan" }],
+        ["error", { id: ID, message: "The request failed." }],
+      ]),
+    }),
+  );
+  await page.route(`**/requests/${ID}/retry`, (route) => {
+    expect(route.request().method()).toBe("POST");
+    return route.fulfill({
+      headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+      body: JSON.stringify(VIEW),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("What infrastructure do you need?").fill("small postgres in staging");
+  await page.getByRole("button", { name: "Send" }).click();
+
+  await expect(page.getByTestId("problem")).toContainText("The request failed.");
+  await page.getByRole("button", { name: "Retry" }).click();
+
+  await expect(page.getByTestId("plan-counts")).toHaveText("1 to add, 0 to change, 0 to destroy");
+  await expect(page.getByTestId("problem")).toHaveCount(0);
+});
