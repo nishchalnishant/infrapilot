@@ -13,7 +13,7 @@ from typing import Protocol
 # the rest are recognised and reported as "not supported yet" instead of being mislabelled.
 MODEL_LABELS = (
     "postgres", "redis", "s3_bucket", "queue", "vm", "vpc", "iam_role", "dns_record",
-    "unsupported",
+    "unsupported", "ambiguous",
 )  # fmt: skip
 MODEL_FILE = "model.onnx"
 MAX_LEN = 64  # must match ml/labels.py

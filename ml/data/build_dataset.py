@@ -26,7 +26,8 @@ TARGETS = {
     "vpc": 90,
     "iam_role": 80,
     "dns_record": 80,
-    "unsupported": 170,
+    "unsupported": 230,
+    "ambiguous": 110,
 }
 
 ENVS = ["dev", "staging", "prod", "development", "production", "stage", "the sandbox", "test", "qa"]
@@ -264,7 +265,69 @@ def style(s: str, rng: random.Random) -> str:
     return s
 
 
+ENGINES = ["mysql", "mariadb", "mongodb", "oracle", "sql server", "cassandra", "couchdb", "cockroachdb"]
+ACTIONS = [
+    "delete", "drop", "resize", "scale up", "restart", "snapshot", "restore", "rename",
+    "modify", "upgrade", "stop", "destroy", "migrate", "failover",
+]  # fmt: skip
+EXISTING = [
+    "the existing {r}", "our current {r}", "the {env} {r}", "the {r} we made last week", "the old {r}",
+]  # fmt: skip
+RES = ["database", "bucket", "queue", "vm", "redis", "postgres instance", "vpc", "dns record"]
+KINDS = {
+    "postgres": ["database", "postgres", "sql db"],
+    "redis": ["cache", "redis"],
+    "s3_bucket": ["bucket", "object storage", "s3 bucket"],
+    "queue": ["queue", "sqs queue"],
+    "vm": ["vm", "server"],
+    "vpc": ["vpc", "network"],
+    "iam_role": ["iam role", "service role"],
+    "dns_record": ["dns record", "cname"],
+}
+VAGUE_THING = ["data", "files", "records", "stuff", "state", "reports", "exports", "logs", "documents"]
+
+
+def ambiguous_template(rng: random.Random) -> str:
+    team = rng.choice(TEAMS)
+    r = rng.random()
+    if r < 0.4:
+        a, b = rng.sample(sorted(KINDS), 2)
+        a, b = rng.choice(KINDS[a]), rng.choice(KINDS[b])
+        s = rng.choice(
+            [
+                f"{rng.choice(VERBS)} a {a} and a {b}",
+                f"{rng.choice(VERBS)} a {a} plus a {b}",
+                f"either a {a} or a {b}, not sure which",
+                f"a {a} or a {b} for {team}, you pick",
+                f"both a {a} and a {b}",
+            ]
+        )
+    else:
+        s = rng.choice(
+            [
+                f"somewhere to keep {rng.choice(VAGUE_THING)}",
+                f"storage for {rng.choice(VAGUE_THING)}",
+                f"a place to put {rng.choice(VAGUE_THING)}",
+                f"{rng.choice(VERBS)} a datastore",
+                f"{rng.choice(VERBS)} something to hold {rng.choice(VAGUE_THING)}",
+            ]
+        )
+        s += " " + rng.choice(PURPOSES).format(team=team)
+    if rng.random() < 0.5:
+        s += " in " + rng.choice(ENVS)
+    return s
+
+
 def from_template(label: str, rng: random.Random) -> str:
+    if label == "ambiguous":
+        return ambiguous_template(rng)
+    if label == "unsupported" and rng.random() < 0.4:
+        env = rng.choice(ENVS)
+        if rng.random() < 0.5:
+            s = f"{rng.choice(VERBS)} {rng.choice(ARTS)} {rng.choice(ENGINES)} {rng.choice(['database', 'instance', 'cluster'])}"
+            return s + rng.choice(["", f" in {env}", f" for {rng.choice(TEAMS)}"])
+        tgt = rng.choice(EXISTING).format(r=rng.choice(RES), env=env)
+        return f"{rng.choice(ACTIONS)} {tgt}" + rng.choice(["", f" for {rng.choice(TEAMS)}", " please"])
     if label == "unsupported":
         if rng.random() < 0.55:
             t = rng.choice(UNSUP)
@@ -303,7 +366,14 @@ def near_dup(a: frozenset[str], kept: list[frozenset[str]], thr: float = 0.9) ->
     return any(len(a & b) / len(a | b) >= thr for b in kept if a and b)
 
 
+def eval_texts() -> set[str]:
+    """Normalised request texts of the eval set; they must never enter the training data."""
+    path = Path(__file__).parents[2] / "evals" / "cases.jsonl"
+    return {norm(json.loads(line)["request"]) for line in path.read_text().splitlines() if line}
+
+
 def main() -> None:
+    banned = eval_texts()
     rng = random.Random(SEED)
     rows: list[dict] = []
     for label in LABELS:
@@ -313,7 +383,7 @@ def main() -> None:
 
         def add(text: str, src: str, label=label, seen=seen, kept=kept, out=out) -> bool:
             n = norm(text)
-            if not n or n in seen or near_dup(toks(text), kept):
+            if not n or n in seen or n in banned or near_dup(toks(text), kept):
                 return False
             seen.add(n)
             kept.append(toks(text))

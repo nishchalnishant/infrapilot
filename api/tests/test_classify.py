@@ -84,6 +84,23 @@ def test_model_scores_the_last_answer_first():
     assert fake.seen == ["a postgres database"]
 
 
+def test_model_ambiguous_label_asks_for_the_type():
+    update = make_classify(FakeIntent("ambiguous", 0.99))({"request": "a db and a bucket"})
+    assert update["confidence"] == 0.0  # below any threshold, so the router clarifies
+    assert update["resource_type"] is not None
+    assert "outcome" not in update
+
+
+def test_graph_clarifies_on_model_ambiguous_label():
+    from fakes import FakeLLM, FakeRunner
+
+    from infrapilot.graph.build import build_graph
+
+    graph = build_graph(FakeLLM(), FakeRunner(), 0.7, intent=FakeIntent("ambiguous", 0.99))
+    out = graph.invoke({"request": "storage for the data team"})
+    assert out["__interrupt__"][0].value["field"] == "resource_type"
+
+
 def test_no_intent_falls_back_to_keyword_stub():
     assert make_classify(None) is classify
 
