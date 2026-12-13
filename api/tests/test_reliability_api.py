@@ -199,7 +199,7 @@ def test_crash_in_a_node_resumes_from_the_failed_node(tmp_path, monkeypatch):
     graph2 = make_graph(tmp_path, llm)
     graph2.invoke(None, cfg)
     assert classify_runs == [1]  # classify was not re-run
-    assert llm.calls == 2
+    assert llm.calls == 3  # slots, retry, then the summarise call
     assert graph2.get_state(cfg).values["plan"]["add"] == 1
 
 
@@ -235,8 +235,8 @@ def test_provider_dying_mid_run_is_covered_by_the_fallback(tmp_path, monkeypatch
     body = client.post(f"/requests/{body['id']}/answer", json={"answer": "payments-db"}).json()
     assert body["status"] == "needs_approval"
     assert body["resource"]["name"] == "payments-db"
-    assert served == ["gemini/x", "groq/y"]
+    assert served == ["gemini/x", "groq/y", "groq/y"]  # last = summarise
     assert llm.last_model == "groq/y"
-    assert llm.fallbacks == [("gemini/x", "Timeout")]
+    assert llm.fallbacks == [("gemini/x", "Timeout")] * 2  # slots and summarise
     done = client.post(f"/requests/{body['id']}/approve", json={"approved": True}).json()
     assert done["approval"] == "approved"
