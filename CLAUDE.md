@@ -8,8 +8,8 @@ Hard rule: never copy code, configs, names or internal details from any employer
 
 ## Current status
 
-- **Milestone 1 (Skeleton): done.** See `docs/milestones.md` for what was built and what's next.
-- **Next up: Milestone 2 (Graph without ML).** Start the session by explaining the plan and waiting for my go-ahead.
+- **Milestones 1-8 are all built.** See `docs/milestones.md` and `docs/interview-prep.md`.
+- **Pending a key or manual step:** LLM-only classifier baseline row; live LLM eval and judge runs; record `docs/demo.gif`; verify OTLP export against a live Langfuse; Nis's review and rewrite of the agent-written [I write it] parts (`policy.py`, judge prompt, `ml/train.py`, `ui/lib/useEventStream.ts`); Nis's answers to the learning checks.
 
 ## Role and working style
 

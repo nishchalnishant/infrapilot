@@ -1,0 +1,240 @@
+{"text": "add a column to the users table", "label": "unsupported", "source": "handwritten"}
+{"text": "build a assumale role in qa via oidc", "label": "iam_role", "source": "template"}
+{"text": "I want a fresh queue with a dead letter queue for the inventory team t3.medium", "label": "queue", "source": "template"}
+{"text": "we need a redshift warehouse", "label": "unsupported", "source": "template"}
+{"text": "I need a fresh network with public and private subnets owned by hr in test with flow logs", "label": "vpc", "source": "template"}
+{"text": "need a dns alias for the s3 static site", "label": "dns_record", "source": "handwritten"}
+{"text": "explain how terrraform works", "label": "unsupported", "source": "template"}
+{"text": "restore the old vpc please", "label": "unsupported", "source": "template"}
+{"text": "give me a mongodb cluster in dev", "label": "unsupported", "source": "template"}
+{"text": "create a fresh postgres database for the hr team medium postgres 16", "label": "postgres", "source": "template"}
+{"text": "we need a fresh redis cluster for the data squad in the sandbox with failover", "label": "redis", "source": "template"}
+{"text": "I want an secrets manager secret", "label": "unsupported", "source": "template"}
+{"text": "I need one message queue owned by billing in stage medium virginia 14 day retention", "label": "queue", "source": "template"}
+{"text": "hi - we need a fresh bastion host in dev big with an elastic ip", "label": "vm", "source": "template"}
+{"text": "urgent: set up a fresh db for the risk team 100GB", "label": "postgres", "source": "template"}
+{"text": "can you make one redis cache redis 7", "label": "redis", "source": "template"}
+{"text": "reboot the server in staging", "label": "unsupported", "source": "handwritten"}
+{"text": "urgent: I want a fresh service role for the risk squad in staging", "label": "iam_role", "source": "template"}
+{"text": "hey, I need to store parquet files somewhere cheap and durable, dev thanks", "label": "s3_bucket", "source": "augmented"}
+{"text": "we need a secrets manager secret in test owned by sre", "label": "unsupported", "source": "template"}
+{"text": "please add a new vpc in staging us-east-1 3 azs", "label": "vpc", "source": "template"}
+{"text": "create a new redis instance for growth with replication", "label": "redis", "source": "template"}
+{"text": "a vpc with only private subnets for the hr team", "label": "vpc", "source": "handwritten"}
+{"text": "storage layer for the risk models, whichever fits", "label": "ambiguous", "source": "handwritten"}
+{"text": "can you make an role with read-only access in the sandbox", "label": "iam_role", "source": "template"}
+{"text": "hi - set up a redis cache in prod", "label": "redis", "source": "template"}
+{"text": "stand up a datastore for sre in development", "label": "ambiguous", "source": "template"}
+{"text": "build a message queue for fraud eu-west-1 with a dlq", "label": "queue", "source": "template"}
+{"text": "make an s3 bucket with versioning for the backups of the platform team", "label": "s3_bucket", "source": "handwritten"}
+{"text": "bucket please", "label": "s3_bucket", "source": "handwritten"}
+{"text": "we need an key-value cache for inventory's service in qa small", "label": "redis", "source": "template"}
+{"text": "create subnets and route tables for a new account, prod", "label": "vpc", "source": "handwritten"}
+{"text": "can you make one a record pointing at the load balancer", "label": "dns_record", "source": "template"}
+{"text": "failover the vpc we made last week for mobile", "label": "unsupported", "source": "template"}
+{"text": "a spot to archive old logs cheaply for the sre team", "label": "s3_bucket", "source": "handwritten"}
+{"text": "quick one: launch one ec2 host owned by payments in development 2 vCPU", "label": "vm", "source": "template"}
+{"text": "can you deploy my docker image to ecs", "label": "unsupported", "source": "handwritten"}
+{"text": "urgent: new elasticache redis, staging, team platform, small", "label": "redis", "source": "augmented"}
+{"text": "provision an iam role for the audit team with read access to logs", "label": "iam_role", "source": "handwritten"}
+{"text": "I want one dns entry in test large ttl 60", "label": "dns_record", "source": "template"}
+{"text": "destroy the dns record we made last week for growth", "label": "unsupported", "source": "template"}
+{"text": "create a relational database for checkout xl multi-az", "label": "postgres", "source": "template"}
+{"text": "please add a new relational database for the billing squad in development multi-az", "label": "postgres", "source": "template"}
+{"text": "can you make a fresh object storage bucket in prod small for logs", "label": "s3_bucket", "source": "template"}
+{"text": "urgent: please add one dns entry in prod virginia ttl 60", "label": "dns_record", "source": "template"}
+{"text": "a virtual server with 100GB disk for the data team", "label": "vm", "source": "handwritten"}
+{"text": "I want tables with foreign keys for the booking app in dev", "label": "postgres", "source": "handwritten"}
+{"text": "build one database for the billing team in stage 100GB", "label": "postgres", "source": "template"}
+{"text": "build a new database for media's service in production asap", "label": "postgres", "source": "template"}
+{"text": "provision a gpu-less compute instance for the notebooks, ml team", "label": "vm", "source": "handwritten"}
+{"text": "create an assumable role for cross-account access, prod", "label": "iam_role", "source": "handwritten"}
+{"text": "give me a fresh cache cluster for the notifications squad in test", "label": "redis", "source": "template"}
+{"text": "new bucket for the compliance team's evidence files", "label": "s3_bucket", "source": "handwritten"}
+{"text": "I want one hostname for app.example.com", "label": "dns_record", "source": "template"}
+{"text": "please add one compute instance for the data squad in staging with an elastic ip", "label": "vm", "source": "template"}
+{"text": "launch a fresh allias record for app.example.com", "label": "dns_record", "source": "template"}
+{"text": "resize the existing postgres instance", "label": "unsupported", "source": "template"}
+{"text": "please add a fresh a record for the analytics team", "label": "dns_record", "source": "template"}
+{"text": "create a step functions state machine", "label": "unsupported", "source": "handwritten"}
+{"text": "give me a fresh async queue for the payments squad in dev", "label": "queue", "source": "template"}
+{"text": "give me a new key-value cache in development t3.medium with replication", "label": "redis", "source": "template"}
+{"text": "I want one least-privilege role for the notifications team in development with a trust policy", "label": "iam_role", "source": "template"}
+{"text": "we need a new mongodb cluster in the sandbox", "label": "unsupported", "source": "template"}
+{"text": "I need blob storage for scanned contracts in prod", "label": "s3_bucket", "source": "handwritten"}
+{"text": "we need an s3 bucket for media's service private please", "label": "s3_bucket", "source": "template"}
+{"text": "please add a role with read-only access for hr in production with a trust policy", "label": "iam_role", "source": "template"}
+{"text": "new role for the fraud team with access to the queue", "label": "iam_role", "source": "handwritten"}
+{"text": "give me an db in staging postgres 16 please", "label": "postgres", "source": "template"}
+{"text": "import our existing buckets into terraform", "label": "unsupported", "source": "handwritten"}
+{"text": "launch a fresh role for the app for inventory's service in stage", "label": "iam_role", "source": "template"}
+{"text": "I want a bastion host for the payments team in test eu-west-1 with an elastic ip thanks", "label": "vm", "source": "template"}
+{"text": "messaging queue for the recommendation team, staging", "label": "queue", "source": "handwritten"}
+{"text": "show me which databases exist in prod", "label": "unsupported", "source": "handwritten"}
+{"text": "we need an bastion host for finance's service in staging asap", "label": "vm", "source": "template"}
+{"text": "create a cognito user pool", "label": "unsupported", "source": "handwritten"}
+{"text": "stand up an hostnme for the analytics team in prod pointing at the load balancer", "label": "dns_record", "source": "template"}
+{"text": "provision one redis cache for growth's service in test ap-south-1 with failover", "label": "redis", "source": "template"}
+{"text": "give me a new sqs quuee for finance's service in prod us-east-1 fifo", "label": "queue", "source": "template"}
+{"text": "can you make an mariadb cluster", "label": "unsupported", "source": "template"}
+{"text": "hi - stand up a standard sqs queue for the growth squad", "label": "queue", "source": "template"}
+{"text": "build a fresh postgres database owned by ml in staging small 100GB", "label": "postgres", "source": "template"}
+{"text": "we need object storage for logs", "label": "s3_bucket", "source": "handwritten"}
+{"text": "a queue named image-resize-jobs in us-east-1", "label": "queue", "source": "handwritten"}
+{"text": "a place to put files for risk", "label": "ambiguous", "source": "template"}
+{"text": "reboto staging", "label": "unsupported", "source": "template"}
+{"text": "set up a dead-letter queue and a main queue for the billing worker", "label": "queue", "source": "handwritten"}
+{"text": "create a private hosted zone record for db.internal", "label": "dns_record", "source": "handwritten"}
+{"text": "spin up a fresh redshift warehouuse for the ml team please", "label": "unsupported", "source": "template"}
+{"text": "build an s3 bucket in stage with versioning", "label": "s3_bucket", "source": "template"}
+{"text": "I want an blob store for analytics in development medium private thanks", "label": "s3_bucket", "source": "template"}
+{"text": "new fifo sqs for the ledger team, prod", "label": "queue", "source": "handwritten"}
+{"text": "hey, restore the prod postgres instance for billng thanks", "label": "unsupported", "source": "template"}
+{"text": "create a fresh ec2 instance in production 4 vCPUs", "label": "vm", "source": "template"}
+{"text": "pls set up one step functions workflow asap", "label": "unsupported", "source": "template"}
+{"text": "can you create a bucket named acme-payments-reports in us-east-1", "label": "s3_bucket", "source": "handwritten"}
+{"text": "I need a fresh blob store in qa", "label": "s3_bucket", "source": "template"}
+{"text": "somewhere to put stuff for the growth squad", "label": "ambiguous", "source": "handwritten"}
+{"text": "hey, launch a redis cluster for the finance team with failover", "label": "redis", "source": "template"}
+{"text": "create a cache for the recommendation team with 6GB memory", "label": "redis", "source": "handwritten"}
+{"text": "I need a fresh key-value cache in test 6GB", "label": "redis", "source": "template"}
+{"text": "stand up a domain name for the media team's cdn", "label": "dns_record", "source": "handwritten"}
+{"text": "restore the old vpc for media", "label": "unsupported", "source": "template"}
+{"text": "we need a fresh server for notifications's service in staging with 100GB disk", "label": "vm", "source": "template"}
+{"text": "urgent: a place to put data owned by data in staging please", "label": "ambiguous", "source": "template"}
+{"text": "set up an oracle database for finance", "label": "unsupported", "source": "handwritten"}
+{"text": "new subdomain for the sandbox team", "label": "dns_record", "source": "handwritten"}
+{"text": "storage for data for the billing squad!", "label": "ambiguous", "source": "template"}
+{"text": "bill me less asap", "label": "unsupported", "source": "augmented"}
+{"text": "storage bucket for nightly database dumps, prod, data team", "label": "s3_bucket", "source": "handwritten"}
+{"text": "create a bucket called checkout-receipts-staging thanks", "label": "s3_bucket", "source": "augmented"}
+{"text": "quick postgres in dev for testing a migration", "label": "postgres", "source": "handwritten"}
+{"text": "quick one: please add a cache cluster for payments's service in stage with replication", "label": "redis", "source": "template"}
+{"text": "make a dev vpc with default settings", "label": "vpc", "source": "handwritten"}
+{"text": "i want a new pg database in test postgres 16.", "label": "postgres", "source": "template"}
+{"text": "I need a fresh oracle database for data", "label": "unsupported", "source": "template"}
+{"text": "please add a fresh bucket for the billing team for exports", "label": "s3_bucket", "source": "template"}
+{"text": "I need one vm for billing's service in prod big 4 vCPUs", "label": "vm", "source": "template"}
+{"text": "stand up an relational database for fraud in test with backups", "label": "postgres", "source": "template"}
+{"text": "I need an job queue for sre", "label": "queue", "source": "template"}
+{"text": "we need an virtual private cloud for the payments squad xl 3 azs", "label": "vpc", "source": "template"}
+{"text": "stand up a fresh private bucket tiny for exports thanks", "label": "s3_bucket", "source": "template"}
+{"text": "create an database for the hr squad with encryption", "label": "postgres", "source": "template"}
+{"text": "set up an fifo queue for the hr squad tiny please", "label": "queue", "source": "template"}
+{"text": "I need somehere to store transactional data, postgres is fine", "label": "postgres", "source": "augmented"}
+{"text": "we need one bastion host for billing xl with 100GB disk", "label": "vm", "source": "template"}
+{"text": "I want a fresh pg database for sre's service in production postgres 16", "label": "postgres", "source": "template"}
+{"text": "set up a fresh redshift warehouse owned by notifications asap", "label": "unsupported", "source": "template"}
+{"text": "give me a compute intance in stage ap-south-1.", "label": "vm", "source": "template"}
+{"text": "set up something to hold exports for checkout's service in dev", "label": "ambiguous", "source": "template"}
+{"text": "s3 bucket please, private, encrypted, team payments", "label": "s3_bucket", "source": "handwritten"}
+{"text": "a role for the hr team's app with access to one secret", "label": "iam_role", "source": "handwritten"}
+{"text": "build one redis cluster for payments in the sandbox", "label": "redis", "source": "template"}
+{"text": "I need one ec2 instance with an elastic ip", "label": "vm", "source": "template"}
+{"text": "make a bucket in us-east-1 for the data science team's notebooks", "label": "s3_bucket", "source": "handwritten"}
+{"text": "build me an airflow environment", "label": "unsupported", "source": "handwritten"}
+{"text": "give me a db for finance with backups", "label": "postgres", "source": "template"}
+{"text": "i need a fresh sqs queue for the platform squad xl virginia 60s visibility timeout", "label": "queue", "source": "template"}
+{"text": "stand up a fresh eks cluster in dev for notifications's service please", "label": "unsupported", "source": "template"}
+{"text": "storage for data owned by mobile", "label": "ambiguous", "source": "template"}
+{"text": "hi - please add a new private network for the growth team medium with nat gateways", "label": "vpc", "source": "template"}
+{"text": "set up an instance to run the legacy reporting job, prod", "label": "vm", "source": "handwritten"}
+{"text": "I'd like an iam role with an inline policy for sns publish", "label": "iam_role", "source": "handwritten"}
+{"text": "pls rebboot staging", "label": "unsupported", "source": "template"}
+{"text": "spin up a medium redis in us-easst-1 for the catalog team!", "label": "redis", "source": "augmented"}
+{"text": "can you make a fresh postgres db owned by analytics in the sandbox with encryptiion asap", "label": "postgres", "source": "template"}
+{"text": "spin up an ec2 host for finance's service with 100GB disk", "label": "vm", "source": "template"}
+{"text": "create an S3 bucket and a queue to notify on uploads, team media, prod", "label": "s3_bucket", "source": "handwritten"}
+{"text": "create one compute instance in prod t3.medium with 100GB disk", "label": "vm", "source": "template"}
+{"text": "database or object storage for the audit logs? not sure", "label": "ambiguous", "source": "handwritten"}
+{"text": "stand up a pg database in dev 100gb", "label": "postgres", "source": "template"}
+{"text": "both a object storage and a server in the sandbbox", "label": "ambiguous", "source": "template"}
+{"text": "somewhere to keep exports owned by notifications in production", "label": "ambiguous", "source": "template"}
+{"text": "both a vpc and a server in production", "label": "ambiguous", "source": "template"}
+{"text": "resize my existing databsae", "label": "unsupported", "source": "template"}
+{"text": "i need an queue with a dead letter queue for the hr team mumbai", "label": "queue", "source": "template"}
+{"text": "a place for our ledger rows that supports joins and transactions", "label": "postgres", "source": "handwritten"}
+{"text": "help", "label": "unsupported", "source": "handwritten"}
+{"text": "queue for the fraud team's async checks, staging", "label": "queue", "source": "handwritten"}
+{"text": "please add a new queue for search's service in prod virginia 60s visibility timeout", "label": "queue", "source": "template"}
+{"text": "I need an least-privilege role owned by payments", "label": "iam_role", "source": "template"}
+{"text": "need an mx record for the support mailbox", "label": "dns_record", "source": "handwritten"}
+{"text": "create a new vpc", "label": "vpc", "source": "template"}
+{"text": "launch a fresh txt record for the risk squad small for app.example.com", "label": "dns_record", "source": "template"}
+{"text": "new compute node for the research team, medium", "label": "vm", "source": "handwritten"}
+{"text": "launch a fresh object storage bucket xl for exports", "label": "s3_bucket", "source": "template"}
+{"text": "provision something to hold logs owned by ml in stage", "label": "ambiguous", "source": "template"}
+{"text": "storage for documents owned by mobile in staging", "label": "ambiguous", "source": "template"}
+{"text": "i want a new glue job for mobile's service", "label": "unsupported", "source": "template"}
+{"text": "I need an IAM role for the payments service to read from s3", "label": "iam_role", "source": "handwritten"}
+{"text": "stand up a bucket for ml's service in production big.", "label": "s3_bucket", "source": "template"}
+{"text": "create a new s3 bucket owned by payments mumbai with versioning", "label": "s3_bucket", "source": "template"}
+{"text": "I want a glue job in staging thanks", "label": "unsupported", "source": "template"}
+{"text": "create a virtual private cloud with public and private subnets", "label": "vpc", "source": "handwritten"}
+{"text": "a medium ec2 instance for the proxy, staging", "label": "vm", "source": "handwritten"}
+{"text": "I want a cname and a queue in development", "label": "ambiguous", "source": "template"}
+{"text": "I need a new sql server cluster", "label": "unsupported", "source": "template"}
+{"text": "set up an fifo queue for analytics in staging tiny", "label": "queue", "source": "template"}
+{"text": "spin up one role for the app in the sandbox for ecs tasks", "label": "iam_role", "source": "template"}
+{"text": "stop our current database please", "label": "unsupported", "source": "template"}
+{"text": "we need an a record with a 60 second ttl for the api", "label": "dns_record", "source": "handwritten"}
+{"text": "I want a fresh sqs queue for the billing squad in prod", "label": "queue", "source": "template"}
+{"text": "a datastore of some kind for the experiment", "label": "ambiguous", "source": "handwritten"}
+{"text": "provision an vpc for ml medium 3 azs asap", "label": "vpc", "source": "template"}
+{"text": "create one managed sql database owned by checkout ireland 100GB", "label": "postgres", "source": "template"}
+{"text": "i want a managed sql database, nothing fancy, dev environment", "label": "postgres", "source": "handwritten"}
+{"text": "give me one db for hr in prod multi-az thanks", "label": "postgres", "source": "template"}
+{"text": "we're launching a new service and it needs a redis cache", "label": "redis", "source": "handwritten"}
+{"text": "provision an sqs queue for the growth sqad in dev ireland", "label": "queue", "source": "template"}
+{"text": "launch a fresh vm for platform in dev small!", "label": "vm", "source": "template"}
+{"text": "quick one: what time is it", "label": "unsupported", "source": "template"}
+{"text": "thanks", "label": "unsupported", "source": "template"}
+{"text": "hey, could you make me a database for the onboarding squad", "label": "postgres", "source": "handwritten"}
+{"text": "I need a new queue in test mumbai with a dlq", "label": "queue", "source": "template"}
+{"text": "quick one: give me something to hold data for the checkout team", "label": "ambiguous", "source": "template"}
+{"text": "urgent: provision a fifo queue for ordered processing of innvoices", "label": "queue", "source": "augmented"}
+{"text": "launch an cassandra instance", "label": "unsupported", "source": "template"}
+{"text": "please add a fresh private bucket for the search team in dev for logs", "label": "s3_bucket", "source": "template"}
+{"text": "a cache or a vm for analytics, you pick", "label": "ambiguous", "source": "template"}
+{"text": "hi - stand up a fresh redis instance for the data team in production small with replication", "label": "redis", "source": "template"}
+{"text": "give me a fresh redis instance for finance's service in staging us-east-1 with failover", "label": "redis", "source": "template"}
+{"text": "give me one vpc with subnets for fraud's service with nat gateways", "label": "vpc", "source": "template"}
+{"text": "please add a fresh rds postgres for the growth squad in the sandbox ap-south-1!", "label": "postgres", "source": "template"}
+{"text": "WE NEED AN DYNAMODB TBLE IN DEV", "label": "unsupported", "source": "template"}
+{"text": "create a lambda function that resizes images", "label": "unsupported", "source": "handwritten"}
+{"text": "a place to put stuff for the checkout team in qa", "label": "ambiguous", "source": "template"}
+{"text": "please add a new S3 storage for fraud for logs", "label": "s3_bucket", "source": "template"}
+{"text": "build one cache cluster owned by media in qa.", "label": "redis", "source": "template"}
+{"text": "spin up a fresh vpc with subnets for search in test with nat gateways", "label": "vpc", "source": "template"}
+{"text": "a place to keep nightly db dumps, versioned", "label": "s3_bucket", "source": "handwritten"}
+{"text": "I want a bucket to hold build artifacts in dev", "label": "s3_bucket", "source": "handwritten"}
+{"text": "please add a new server for the media team virginia", "label": "vm", "source": "template"}
+{"text": "we're launching a new servce and it needs a postgres backend", "label": "postgres", "source": "augmented"}
+{"text": "make a vpc in ap-south-1 for the integrations team", "label": "vpc", "source": "handwritten"}
+{"text": "build a new dns record for analytics's service in prod mumbai please", "label": "dns_record", "source": "template"}
+{"text": "provision a datastore for the platform team", "label": "ambiguous", "source": "template"}
+{"text": "need a cache layer for the pricing api, staging env", "label": "redis", "source": "handwritten"}
+{"text": "set up a vpc so our services can be isolated per environment", "label": "vpc", "source": "handwritten"}
+{"text": "quick vm in dev to try something out", "label": "vm", "source": "handwritten"}
+{"text": "create a new mongodb database", "label": "unsupported", "source": "template"}
+{"text": "can I get a vpc for the onboarding squad?", "label": "vpc", "source": "handwritten"}
+{"text": "please add a fresh private network for the growth squad in staging", "label": "vpc", "source": "template"}
+{"text": "failover the primary database to the replica asap", "label": "unsupported", "source": "augmented"}
+{"text": "can you make a new vpc with subnets for hr in development t3.medium cidr 10.0.0.0/16", "label": "vpc", "source": "template"}
+{"text": "somewhere to keep files for billing's service in dev", "label": "ambiguous", "source": "template"}
+{"text": "please add a db for the search squad with backups", "label": "postgres", "source": "template"}
+{"text": "create a message queue for the email service, dev", "label": "queue", "source": "handwritten"}
+{"text": "somewhere to keep documents owned by finance in development.", "label": "ambiguous", "source": "template"}
+{"text": "make an iam role named billing-reader", "label": "iam_role", "source": "handwritten"}
+{"text": "spin up an least-privilege role for finance's service in development for ecs tasks", "label": "iam_role", "source": "template"}
+{"text": "quick vpc in dev to test peering", "label": "vpc", "source": "handwritten"}
+{"text": "hi - launch a cname record for analytics's service in production for api.example.com", "label": "dns_record", "source": "template"}
+{"text": "I need a MongoDB replica set for catalog", "label": "unsupported", "source": "handwritten"}
+{"text": "build an linux server for the fraud team in the sandbox tiny mumbai with an elastic ip", "label": "vm", "source": "template"}
+{"text": "provision one redis cache owned by checckout large redis 7", "label": "redis", "source": "template"}
+{"text": "database please, postgres 15, prod, finace team, large", "label": "postgres", "source": "augmented"}
+{"text": "spin up a rds postgres for finance's service in production us-east-1", "label": "postgres", "source": "template"}
+{"text": "we need an couchdb instance in test", "label": "unsupported", "source": "template"}
+{"text": "stand up a new in-memory cache in development small", "label": "redis", "source": "template"}
+{"text": "quick s3 bucket for a demo in the sandbox team", "label": "s3_bucket", "source": "handwritten"}
+{"text": "can you make an mysql instance for checkout", "label": "unsupported", "source": "template"}

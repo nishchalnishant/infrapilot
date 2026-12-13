@@ -1,0 +1,110 @@
+{
+  "keyword": {
+    "n": 240,
+    "accuracy": 0.36666666666666664,
+    "macro_f1": 0.20871331236897275,
+    "p50_ms": 0.0017080456018447876,
+    "p95_ms": 0.0024170149117708206,
+    "errors": [
+      [
+        "build a assumale role in qa via oidc",
+        "iam_role",
+        "unsupported"
+      ],
+      [
+        "I want a fresh queue with a dead letter queue for the inventory team t3.medium",
+        "queue",
+        "unsupported"
+      ],
+      [
+        "I need a fresh network with public and private subnets owned by hr in test with flow logs",
+        "vpc",
+        "unsupported"
+      ],
+      [
+        "need a dns alias for the s3 static site",
+        "dns_record",
+        "s3_bucket"
+      ],
+      [
+        "we need a fresh redis cluster for the data squad in the sandbox with failover",
+        "redis",
+        "unsupported"
+      ],
+      [
+        "I need one message queue owned by billing in stage medium virginia 14 day retention",
+        "queue",
+        "unsupported"
+      ],
+      [
+        "hi - we need a fresh bastion host in dev big with an elastic ip",
+        "vm",
+        "unsupported"
+      ],
+      [
+        "can you make one redis cache redis 7",
+        "redis",
+        "unsupported"
+      ],
+      [
+        "urgent: I want a fresh service role for the risk squad in staging",
+        "iam_role",
+        "unsupported"
+      ],
+      [
+        "hey, I need to store parquet files somewhere cheap and durable, dev thanks",
+        "s3_bucket",
+        "unsupported"
+      ],
+      [
+        "please add a new vpc in staging us-east-1 3 azs",
+        "vpc",
+        "unsupported"
+      ],
+      [
+        "create a new redis instance for growth with replication",
+        "redis",
+        "unsupported"
+      ],
+      [
+        "a vpc with only private subnets for the hr team",
+        "vpc",
+        "unsupported"
+      ],
+      [
+        "storage layer for the risk models, whichever fits",
+        "ambiguous",
+        "unsupported"
+      ],
+      [
+        "can you make an role with read-only access in the sandbox",
+        "iam_role",
+        "unsupported"
+      ]
+    ]
+  },
+  "finetuned_onnx": {
+    "n": 240,
+    "accuracy": 0.9875,
+    "macro_f1": 0.990214254344689,
+    "p50_ms": 57.859603432007134,
+    "p95_ms": 63.020958099514246,
+    "errors": [
+      [
+        "I want tables with foreign keys for the booking app in dev",
+        "postgres",
+        "unsupported"
+      ],
+      [
+        "hey, restore the prod postgres instance for billng thanks",
+        "unsupported",
+        "postgres"
+      ],
+      [
+        "create an S3 bucket and a queue to notify on uploads, team media, prod",
+        "s3_bucket",
+        "queue"
+      ]
+    ]
+  }
+}

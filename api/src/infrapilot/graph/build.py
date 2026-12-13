@@ -1,7 +1,7 @@
 """Wires the nodes into a LangGraph StateGraph.
 
 classify -> extract_slots -> validate -> policy_check -> render_tfvars -> terraform_plan
-  -> await_approval
+  -> summarise -> await_approval -> apply (approved, LocalStack only) -> cleanup
 
 Low confidence (after classify) and missing/invalid fields (after validate) go to
 clarify, which pauses for an answer and loops back. Every node that decides "stop here"
@@ -13,14 +13,18 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from infrapilot.graph.classify import classify
+from infrapilot.graph.apply import make_apply, make_cleanup
+from infrapilot.graph.classify import classify, make_classify
 from infrapilot.graph.extract import make_extract_slots
 from infrapilot.graph.human import await_approval, clarify
 from infrapilot.graph.plan_nodes import make_terraform_plan, render_tfvars
 from infrapilot.graph.policy_node import policy_check
 from infrapilot.graph.state import GraphState, Outcome
+from infrapilot.graph.summarise import make_summarise
 from infrapilot.graph.validate import validate
+from infrapilot.intent import IntentClassifier
 from infrapilot.llm import LLMClient
+from infrapilot.telemetry import TracedLLM, instrument_node
 from infrapilot.terraform import PlanRunner
 
 
@@ -48,7 +52,11 @@ def route_after_clarify(state: GraphState, threshold: float) -> str:
 
 
 def route_after_plan(state: GraphState) -> str:
-    return END if state.get("outcome") == Outcome.ERROR else "await_approval"
+    return END if state.get("outcome") == Outcome.ERROR else "summarise"
+
+
+def route_after_approval(state: GraphState) -> str:
+    return "apply" if state.get("approval") == "approved" else "cleanup"
 
 
 def stop_if_decided(next_node: str):
@@ -66,16 +74,25 @@ def build_graph(
     threshold: float,
     checkpointer: BaseCheckpointSaver | None = None,
     work_root: str | None = None,
+    intent: IntentClassifier | None = None,
 ) -> CompiledStateGraph:
     g = StateGraph(GraphState)
-    g.add_node("classify", classify)
-    g.add_node("extract_slots", make_extract_slots(llm))
-    g.add_node("validate", validate)
-    g.add_node("policy_check", policy_check)
-    g.add_node("render_tfvars", render_tfvars)
-    g.add_node("terraform_plan", make_terraform_plan(runner, work_root))
-    g.add_node("clarify", clarify)
-    g.add_node("await_approval", await_approval)
+    llm = TracedLLM(llm)  # one llm.complete span per call (ADR 032)
+
+    def add_node(name: str, fn) -> None:
+        g.add_node(name, instrument_node(name, fn))  # one node.<name> span each
+
+    add_node("classify", classify if intent is None else make_classify(intent, threshold))
+    add_node("extract_slots", make_extract_slots(llm))
+    add_node("validate", validate)
+    add_node("policy_check", policy_check)
+    add_node("render_tfvars", render_tfvars)
+    add_node("terraform_plan", make_terraform_plan(runner, work_root))
+    add_node("clarify", clarify)
+    add_node("summarise", make_summarise(llm))
+    add_node("await_approval", await_approval)
+    add_node("apply", make_apply(runner))
+    add_node("cleanup", make_cleanup(work_root))
 
     g.add_edge(START, "classify")
     g.add_conditional_edges(
@@ -94,6 +111,9 @@ def build_graph(
         "policy_check", stop_if_decided("render_tfvars"), ["render_tfvars", END]
     )
     g.add_edge("render_tfvars", "terraform_plan")
-    g.add_conditional_edges("terraform_plan", route_after_plan, ["await_approval", END])
-    g.add_edge("await_approval", END)  # M3 adds apply (LocalStack only) after approval
+    g.add_conditional_edges("terraform_plan", route_after_plan, ["summarise", END])
+    g.add_edge("summarise", "await_approval")
+    g.add_conditional_edges("await_approval", route_after_approval, ["apply", "cleanup"])
+    g.add_edge("apply", "cleanup")
+    g.add_edge("cleanup", END)
     return g.compile(checkpointer=checkpointer)

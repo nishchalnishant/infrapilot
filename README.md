@@ -1,74 +1,157 @@
 # InfraPilot
 
-Platform teams spend hours turning "I need a small Postgres in staging for payments" into correct, policy-compliant Terraform. InfraPilot is an agent that does that translation, shows the plan, cost and policy warnings, and waits for a human to approve before anything is applied.
+Platform teams spend hours turning "I need a small Postgres in staging for payments" into correct, policy-compliant Terraform. InfraPilot is an agent that does that translation, shows the plan, cost estimate and policy warnings, and waits for a human to approve before anything is applied (to LocalStack only).
 
-> **Status:** milestone 1 of 8 (skeleton) is done. See [docs/milestones.md](docs/milestones.md).
+![demo](docs/demo.gif)
 
-## How it works (target architecture)
+> TODO: record `docs/demo.gif` (3 minutes: request, clarify, plan viewer, approve, metrics page). The file does not exist yet.
 
+The LLM never writes Terraform. It only fills typed, validated fields; policy runs in plain Python after the LLM, so prompt injection cannot bypass it.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["Next.js UI<br/>chat, plan viewer, history, metrics"] -- "POST + fetch, SSE events" --> API["FastAPI"]
+  API --> G
+  subgraph G["LangGraph workflow (SQLite checkpoints)"]
+    direction LR
+    classify --> extract_slots --> clarify
+    clarify -.->|answer| classify
+    extract_slots --> validate --> policy_check --> render_tfvars --> terraform_plan --> summarise --> await_approval --> apply --> cleanup
+  end
+  classify --- ONNX["DistilBERT ONNX classifier<br/>(keyword fallback)"]
+  extract_slots --- LLM["LiteLLM<br/>ordered fallback, jittered retries"]
+  summarise --- LLM
+  terraform_plan --- TF["Terraform runner<br/>per-request workdir"]
+  apply --- TF
+  TF --> LS["LocalStack (s3_bucket apply only)"]
+  G -. "OTel spans" .-> LF["Langfuse"]
+  G -. "span processor" .-> M[("SQLite metrics")]
+  M --> API
 ```
-Next.js UI (chat, plan viewer, approval, eval dashboard)
-   | SSE stream of typed events
-FastAPI backend
-   |-- LangGraph workflow
-   |     classify -> extract_slots -> [clarify?] -> validate -> policy_check
-   |       -> render_tfvars -> terraform_plan -> summarise -> await_approval -> apply (LocalStack only)
-   |-- Fine-tuned intent classifier (ONNX)
-   |-- LLM access via LiteLLM with provider fallback
-   |-- OpenTelemetry -> Langfuse
-Terraform modules pointed at LocalStack. Never a real cloud account.
-```
 
-The LLM never writes Terraform. It only fills typed, validated fields; policy runs in code after the LLM, so prompt injection can't bypass it.
+Request id = LangGraph thread id = trace id, so a request, its checkpoint and its trace are linked without extra storage.
 
 ## Run it locally
 
-Prerequisites: Docker, [uv](https://docs.astral.sh/uv/), Node 22, Terraform ≥ 1.6, and a free LocalStack auth token ([why](docs/decisions/003-localstack-explicit-endpoints.md)).
+Prerequisites: Docker, [uv](https://docs.astral.sh/uv/), Node 22, Terraform 1.6+, and a free LocalStack auth token ([why](docs/decisions/003-localstack-explicit-endpoints.md)).
 
 ```bash
 cp .env.example .env          # add LOCALSTACK_AUTH_TOKEN
 make up                       # LocalStack + API + UI
-open http://localhost:3001    # UI shows dependency status
+open http://localhost:3001
 ```
 
-Without Docker:
+Without Docker or keys (plans run offline; LLM steps need a provider key, e.g. `GEMINI_API_KEY`):
 
 ```bash
 make install
-make test                     # unit tests, no Terraform needed
-make test-integration         # plans every stack in a temp dir
-make plan                     # terraform plan for infra/stacks/postgres
+make test                     # unit tests, no Terraform or keys needed
+make eval                     # 202-case eval, offline replay, threshold gate
+make test-e2e                 # Playwright approve + retry flow (API mocked)
 make dev-api                  # :8000
 make dev-ui                   # :3001
 make langfuse-up              # optional, Langfuse on :3000
 ```
 
-## Repo layout
-
-```
-api/        FastAPI app and tests (Python 3.12, uv)
-ui/         Next.js App Router UI
-infra/      modules/<resource> + stacks/<resource> (AWS provider -> LocalStack)
-docs/       decisions/ (ADRs), milestones.md
-```
-
 ## Design decisions
 
-| # | Decision |
+| # | Why |
 |---|---|
-| [001](docs/decisions/001-monorepo-layout.md) | One repo, split by deployable |
-| [002](docs/decisions/002-python-uv-fastapi-pydantic.md) | Python 3.12, uv, FastAPI, Pydantic v2 |
-| [003](docs/decisions/003-localstack-explicit-endpoints.md) | LocalStack with explicit provider endpoints |
-| [004](docs/decisions/004-terraform-modules-and-offline-plans.md) | Modules + stacks; plans that run without LocalStack |
-| [005](docs/decisions/005-langfuse-upstream-compose.md) | Self-hosted Langfuse from its upstream compose |
+| [001](docs/decisions/001-monorepo-layout.md) | One repo split by deployable, so CI and Docker contexts stay small |
+| [002](docs/decisions/002-python-uv-fastapi-pydantic.md) | Python 3.12, uv, FastAPI, Pydantic v2: typed end to end, fast installs |
+| [003](docs/decisions/003-localstack-explicit-endpoints.md) | Explicit provider endpoints so Terraform can never reach a real account |
+| [004](docs/decisions/004-terraform-modules-and-offline-plans.md) | Modules plus per-resource stacks; plans need no running LocalStack |
+| [005](docs/decisions/005-langfuse-upstream-compose.md) | Langfuse from its upstream compose file instead of a hand-maintained copy |
 | [006](docs/decisions/006-nextjs-app-router.md) | Next.js App Router with Tailwind |
-| [007](docs/decisions/007-ci-pipeline.md) | Four parallel CI jobs |
+| [007](docs/decisions/007-ci-pipeline.md) | Four parallel CI jobs on every push |
+| [008](docs/decisions/008-typed-resource-models.md) | Typed models are the contract between the LLM and Terraform |
+| [009](docs/decisions/009-langgraph-workflow.md) | LangGraph gives interrupts and checkpoints for human-in-the-loop |
+| [010](docs/decisions/010-litellm-structured-output.md) | JSON-schema structured output for slot extraction, one API for many providers |
+| [011](docs/decisions/011-llm-client-protocol-and-fakes.md) | `LLMClient` protocol so tests use a fake, not the network |
+| [012](docs/decisions/012-policy-as-python.md) | Policy rules in plain Python after the LLM; OPA deferred |
+| [013](docs/decisions/013-terraform-runner-workdirs.md) | Per-request workdir and saved plan file isolate concurrent requests |
+| [014](docs/decisions/014-interrupts-and-sqlite-checkpoints.md) | Interrupts plus SQLite checkpoints make approvals survive restarts |
+| [015](docs/decisions/015-request-api-shape.md) | Thread id as request id; one view for every step |
+| [016](docs/decisions/016-summarise-and-apply.md) | Cost from a static price table; apply only the saved plan, LocalStack only |
+| [017](docs/decisions/017-sse-cancel-history.md) | SSE events, explicit cancel and history endpoints |
+| [018](docs/decisions/018-ui-structure-markdown-and-sse-hook.md) | Sanitised markdown (no raw HTML) and a POST-based SSE hook |
+| [019](docs/decisions/019-playwright-mocks-the-api.md) | Playwright mocks the API: fast, deterministic UI test |
+| [020](docs/decisions/020-intent-classifier-protocol-and-fallback.md) | Classifier behind a Protocol with keyword fallback when no model is present |
+| [021](docs/decisions/021-distilbert-class-weights-training.md) | DistilBERT, class weights, plain PyTorch loop |
+| [022](docs/decisions/022-dataset-generation.md) | Hand-written seeds plus templated generation, stratified split |
+| [023](docs/decisions/023-onnx-runtime-inference.md) | ONNX Runtime plus tokenizers at inference: no torch in the API image |
+| [024](docs/decisions/024-eval-harness-offline-and-live.md) | Offline replay by default (CI, free), live mode on demand |
+| [025](docs/decisions/025-eval-metrics-and-threshold-gate.md) | Per-metric thresholds; policy catch rate must be 1.0 |
+| [026](docs/decisions/026-llm-judge-validated-against-labels.md) | LLM judge validated on 30 hand labels with Cohen's kappa |
+| [027](docs/decisions/027-eval-case-design.md) | Cases by tag; stub gaps kept on purpose as a to-do list for the model |
+| [028](docs/decisions/028-llm-provider-fallback.md) | Ordered model list: one provider outage does not fail the request |
+| [029](docs/decisions/029-retries-with-full-jitter.md) | Retry transient errors only, full jitter to avoid thundering herds |
+| [030](docs/decisions/030-per-request-lock.md) | Lock around check-and-resume so apply runs once (single worker only) |
+| [031](docs/decisions/031-error-mapping-and-crash-retry.md) | Map errors to 502/503/504; `failed` status and `/retry` from the checkpoint |
+| [032](docs/decisions/032-opentelemetry-over-langfuse-sdk.md) | OpenTelemetry as the layer, Langfuse as one backend |
+| [033](docs/decisions/033-metrics-in-a-separate-sqlite-store.md) | Metrics derived from spans in their own SQLite file |
+| [034](docs/decisions/034-structured-json-logs.md) | JSON logs with trace and span ids; never log prompts |
+| [035](docs/decisions/035-trace-id-derived-from-request-id.md) | Trace id is the request id: no extra mapping to store |
+| [036](docs/decisions/036-e2e-job-in-ci.md) | Playwright approve/retry test as its own CI job |
 
-## Results
+## Classifier results
 
-Classifier comparison, eval results and the demo GIF land here in milestones 4, 5 and 8.
+Intent classification, 240-request held-out test split (`ml/reports/results.json`, never used to pick settings):
+
+| Classifier | Accuracy | Macro F1 | p50 / p95 latency (CPU) | Cost per 1k |
+|---|---|---|---|---|
+| Fine-tuned DistilBERT (ONNX) | 0.988 | 0.990 | 57.9 ms / 63.0 ms | 0 (local) |
+| Keyword stub | 0.367 | 0.209 | negligible | 0 |
+| LLM-only few-shot | pending: needs API key | | | |
+
+Independent check on the 202-case eval suite (`make eval` vs `make eval-model`):
+
+| Metric | Keyword stub | DistilBERT ONNX |
+|---|---|---|
+| Intent accuracy | 0.9455 | 0.9703 |
+| Correct-outcome rate | 0.9455 | 0.9802 |
+| Field exact match | 0.9739 | 0.9935 |
+| Cases with a mismatch | 11 | 6 |
+
+The two tables measure different things: the test split is templated and paraphrase-heavy (stub 0.367), while the eval suite is mostly keyword-bearing realistic requests (stub 0.9455), so the stub looks strong there. The first retrain lost to the stub on the eval suite (0.906) because multi-resource and vague requests got a confident single label; adding an explicit `ambiguous` class fixed that ([ADR 020 addendum](docs/decisions/020-intent-classifier-protocol-and-fallback.md)). Train/eval overlap is guarded by a test. The ONNX figures were measured on the author's machine; `ml/artifacts` is not committed, so rerun `make train export eval-intent` to reproduce.
+
+## Eval results (`make eval`, keyword stub, offline replay)
+
+202 cases, gate passed: intent accuracy 0.9455, field exact match 0.9739, correct outcome 0.9455, **policy-violation catch rate 1.0**, clarification rate 0.2129, p95 3.4 ms, cost 0. Thresholds live in `evals/thresholds.json`; CI fails if any is breached.
+
+What the 11 failing cases taught:
+- c065-c067, c069: paraphrases with no keyword ("somewhere to keep files") were classified `unsupported`. Keyword matching has no notion of meaning; this is the gap the fine-tuned model closes.
+- c186-c188: "delete / resize / restore a database" was classified `postgres`. Resource nouns are not intents; the model needed explicit unsupported-action examples.
+- c199-c202: vague storage requests were classified `unsupported` instead of asking a question. This motivated the explicit `ambiguous` label.
+- None of the failures touched policy: injection and policy-violation cases all end in reject or clarify.
 
 ## Known limits
 
-- Postgres and Redis are plan-only: RDS and ElastiCache aren't on LocalStack's free tier. The apply demo uses S3 or SQS.
-- Local Terraform state per request; no remote backend.
+- LocalStack's free tier has no RDS or ElastiCache. Plans for postgres/redis work offline, but the apply demo only covers `s3_bucket`; `apply` is hard-limited to it.
+- LLM steps (slot extraction, summary, judge) are faked or replayed in CI. No live LLM eval, LLM-only baseline or judge run has been recorded.
+- OTLP export to Langfuse is built but not verified against a live instance.
+- Request locks are per process: run one uvicorn worker, or move the lock to the database ([ADR 030](docs/decisions/030-per-request-lock.md)).
+- Metrics are single-process SQLite with no retention or rollups.
+- Apply is only exercised with fakes in tests, not against a running LocalStack.
+- Several parts were agent-drafted and are awaiting the author's review; see [docs/interview-prep.md](docs/interview-prep.md).
+
+## What I'd do next
+
+1. Record the demo GIF and run the live eval, LLM-only baseline and judge validation with a key.
+2. Verify Langfuse export end to end and add a classifier span.
+3. Add redis and queue modules, then wider apply coverage on LocalStack.
+4. Move locks and checkpoints to Postgres for multiple workers.
+5. Revisit OPA if policy rules grow beyond a handful.
+
+## Repo layout
+
+```
+api/        FastAPI app, LangGraph nodes, evals harness, tests (Python 3.12, uv)
+ui/         Next.js App Router UI and Playwright test
+ml/         dataset, training loop, ONNX export, classifier evaluation
+infra/      modules/<resource> + stacks/<resource> (AWS provider -> LocalStack)
+evals/      cases.jsonl, thresholds.json, results/
+docs/       decisions/ (ADRs), milestones.md, interview-prep.md
+```

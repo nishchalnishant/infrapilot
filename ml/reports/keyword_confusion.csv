@@ -1,0 +1,11 @@
+true\pred,postgres,redis,s3_bucket,queue,vm,vpc,iam_role,dns_record,unsupported,ambiguous
+postgres,26,0,0,0,0,0,0,0,2,0
+redis,0,0,0,0,0,0,0,0,22,0
+s3_bucket,1,0,22,0,0,0,0,0,4,1
+queue,0,0,0,0,0,0,0,0,22,0
+vm,0,0,0,0,0,0,0,0,22,0
+vpc,0,0,0,0,0,0,0,0,18,0
+iam_role,0,0,1,0,0,0,0,0,15,0
+dns_record,1,0,1,0,0,0,0,0,14,0
+unsupported,7,0,0,0,0,0,0,0,39,0
+ambiguous,0,0,1,0,0,0,0,0,20,1
