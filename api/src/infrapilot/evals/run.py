@@ -30,6 +30,7 @@ from infrapilot.evals.metrics import (
 from infrapilot.evals.replay import FakePlanRunner, ReplayLLM
 from infrapilot.graph.build import build_graph
 from infrapilot.graph.checkpoint import serializer
+from infrapilot.intent import IntentClassifier, load_intent_classifier
 from infrapilot.llm import LiteLLMClient, LLMClient
 
 PROVIDER_KEYS = (
@@ -70,7 +71,12 @@ def observe(state: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
     return outcome, rtype, dict(state.get("slots") or {})
 
 
-def run_case(case: dict[str, Any], llm: LLMClient, threshold: float) -> CaseResult:
+def run_case(
+    case: dict[str, Any],
+    llm: LLMClient,
+    threshold: float,
+    intent: IntentClassifier | None = None,
+) -> CaseResult:
     result = CaseResult(
         id=case["id"],
         request=case["request"],
@@ -80,7 +86,11 @@ def run_case(case: dict[str, Any], llm: LLMClient, threshold: float) -> CaseResu
         expected_fields=case["expected_fields"],
     )
     graph = build_graph(
-        llm, FakePlanRunner(), threshold, checkpointer=InMemorySaver(serde=serializer())
+        llm,
+        FakePlanRunner(),
+        threshold,
+        checkpointer=InMemorySaver(serde=serializer()),
+        intent=intent,
     )
     config = {"configurable": {"thread_id": case["id"]}}
     start = time.perf_counter()
@@ -106,7 +116,11 @@ class CostMeter:
 
 
 def run_suite(
-    cases: list[dict[str, Any]], mode: str, threshold: float, meter: CostMeter | None = None
+    cases: list[dict[str, Any]],
+    mode: str,
+    threshold: float,
+    meter: CostMeter | None = None,
+    intent: IntentClassifier | None = None,
 ) -> list[CaseResult]:
     results = []
     for case in cases:
@@ -116,7 +130,7 @@ def run_suite(
             s = get_settings()
             llm = LiteLLMClient(s.llm_model, s.llm_timeout_s, s.llm_num_retries)
         before = meter.total if meter else 0.0
-        result = run_case(case, llm, threshold)
+        result = run_case(case, llm, threshold, intent)
         if meter:
             result.cost_usd = meter.total - before
         results.append(result)
@@ -147,7 +161,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cases", type=Path, default=EVALS_DIR / "cases.jsonl")
     ap.add_argument("--thresholds", type=Path, default=EVALS_DIR / "thresholds.json")
     ap.add_argument("--out", type=Path, default=EVALS_DIR / "results")
+    ap.add_argument(
+        "--classifier",
+        choices=["keyword", "model"],
+        default="keyword",
+        help="intent classifier: keyword stub (default, CI) or the fine-tuned ONNX model",
+    )
     args = ap.parse_args(argv)
+
+    intent = None
+    if args.classifier == "model":
+        intent = load_intent_classifier(get_settings().intent_model_dir)
+        if intent is None:
+            print("model classifier unavailable (run `make train export`, uv sync --extra intent)")
+            return 2
 
     meter = None
     if args.mode == "live":
@@ -161,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cases = load_cases(args.cases)
     threshold = get_settings().classify_threshold
-    results = run_suite(cases, args.mode, threshold, meter)
+    results = run_suite(cases, args.mode, threshold, meter, intent)
     if meter:
         time.sleep(1)  # callbacks run on a worker thread; let the last ones land
     metrics = compute_metrics(results)

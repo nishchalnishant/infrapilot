@@ -50,3 +50,19 @@ Interview questions (easy to hard):
 3. Why do we set litellm's `num_retries=0` and retry ourselves? What breaks otherwise?
 4. Two approvals arrive at once. How does the code ensure `apply` runs once, and why does that fail with two uvicorn workers? What would you use instead?
 5. A node crashes after its checkpoint. What does LangGraph store, how does `/retry` continue without re-running earlier nodes, and why is retrying `apply` automatically dangerous?
+
+
+## 4. Intent classifier (done, agent-written; review it)
+
+- Dataset: 1,030 requests (320 hand-written-style seeds + templates), 80/20 stratified split (ADR 022).
+- DistilBERT fine-tune with class weights on MPS in 45 s; test accuracy 0.985, macro F1 0.986 (ADR 021).
+- ONNX export, onnxruntime + tokenizers in the API behind a Protocol with keyword fallback; p50 53 ms CPU (ADR 020, 023).
+- Independent eval (`make eval-model`): intent accuracy 0.906 vs keyword 0.9455; correct outcome 0.955 vs 0.9455.
+- Pending: LLM-only baseline (needs key), LLM-generated data.
+
+**Learning check (answer before milestone 5 work continues)**
+1. Why class weights `N/(K*n_c)` rather than oversampling, and what would macro F1 vs accuracy tell you if `unsupported` were 60% of the data?
+2. The test accuracy is 98.5% but the eval suite shows intent accuracy of 90.6%. Name two reasons for the gap and one fix.
+3. Why is `torch.onnx.export` followed by an ONNX-vs-torch logit check, and what went wrong when the reference logits were computed after export?
+4. The model predicts `redis` but only postgres and s3_bucket have modules. Why reject with a specific reason rather than treat it as `unsupported`, and what changes when a redis module is added?
+5. Compare fine-tuned DistilBERT with a few-shot LLM classifier on accuracy, p95 latency, cost per 1k and failure modes. When would you pick the LLM anyway?
