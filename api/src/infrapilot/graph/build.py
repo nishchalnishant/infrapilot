@@ -13,13 +13,14 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from infrapilot.graph.classify import classify
+from infrapilot.graph.classify import make_classify
 from infrapilot.graph.extract import make_extract_slots
 from infrapilot.graph.human import await_approval, clarify
 from infrapilot.graph.plan_nodes import make_terraform_plan, render_tfvars
 from infrapilot.graph.policy_node import policy_check
 from infrapilot.graph.state import GraphState, Outcome
 from infrapilot.graph.validate import validate
+from infrapilot.intent import IntentClassifier
 from infrapilot.llm import LLMClient
 from infrapilot.terraform import PlanRunner
 
@@ -66,9 +67,10 @@ def build_graph(
     threshold: float,
     checkpointer: BaseCheckpointSaver | None = None,
     work_root: str | None = None,
+    intent: IntentClassifier | None = None,
 ) -> CompiledStateGraph:
     g = StateGraph(GraphState)
-    g.add_node("classify", classify)
+    g.add_node("classify", make_classify(intent, threshold))
     g.add_node("extract_slots", make_extract_slots(llm))
     g.add_node("validate", validate)
     g.add_node("policy_check", policy_check)

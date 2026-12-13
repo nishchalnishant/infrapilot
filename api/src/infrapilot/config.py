@@ -25,6 +25,9 @@ class Settings(BaseSettings):
 
     # Below this classifier confidence the graph asks the user instead of guessing.
     classify_threshold: float = 0.7
+    # Fine-tuned intent model (ml/export.py). If the directory has no model files, the
+    # graph falls back to the keyword classifier. Set to "" to force the stub.
+    intent_model_dir: str | None = "../ml/artifacts/intent-onnx"
 
 
 @lru_cache
