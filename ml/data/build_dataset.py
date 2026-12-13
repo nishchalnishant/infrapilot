@@ -265,13 +265,23 @@ def style(s: str, rng: random.Random) -> str:
     return s
 
 
-ENGINES = ["mysql", "mariadb", "mongodb", "oracle", "sql server", "cassandra", "couchdb", "cockroachdb"]
+ENGINES = [
+    "mysql",
+    "mariadb",
+    "mongodb",
+    "oracle",
+    "sql server",
+    "cassandra",
+    "couchdb",
+    "cockroachdb",
+]
 ACTIONS = [
     "delete", "drop", "resize", "scale up", "restart", "snapshot", "restore", "rename",
     "modify", "upgrade", "stop", "destroy", "migrate", "failover",
 ]  # fmt: skip
 EXISTING = [
-    "the existing {r}", "our current {r}", "the {env} {r}", "the {r} we made last week", "the old {r}",
+    "the existing {r}", "our current {r}", "the {env} {r}", "the {r} we made last week",
+    "the old {r}",
 ]  # fmt: skip
 RES = ["database", "bucket", "queue", "vm", "redis", "postgres instance", "vpc", "dns record"]
 KINDS = {
@@ -284,7 +294,17 @@ KINDS = {
     "iam_role": ["iam role", "service role"],
     "dns_record": ["dns record", "cname"],
 }
-VAGUE_THING = ["data", "files", "records", "stuff", "state", "reports", "exports", "logs", "documents"]
+VAGUE_THING = [
+    "data",
+    "files",
+    "records",
+    "stuff",
+    "state",
+    "reports",
+    "exports",
+    "logs",
+    "documents",
+]
 
 
 def ambiguous_template(rng: random.Random) -> str:
@@ -324,10 +344,12 @@ def from_template(label: str, rng: random.Random) -> str:
     if label == "unsupported" and rng.random() < 0.4:
         env = rng.choice(ENVS)
         if rng.random() < 0.5:
-            s = f"{rng.choice(VERBS)} {rng.choice(ARTS)} {rng.choice(ENGINES)} {rng.choice(['database', 'instance', 'cluster'])}"
+            s = f"{rng.choice(VERBS)} {rng.choice(ARTS)} {rng.choice(ENGINES)} "
+            s += rng.choice(["database", "instance", "cluster"])
             return s + rng.choice(["", f" in {env}", f" for {rng.choice(TEAMS)}"])
         tgt = rng.choice(EXISTING).format(r=rng.choice(RES), env=env)
-        return f"{rng.choice(ACTIONS)} {tgt}" + rng.choice(["", f" for {rng.choice(TEAMS)}", " please"])
+        head = f"{rng.choice(ACTIONS)} {tgt}"
+        return head + rng.choice(["", f" for {rng.choice(TEAMS)}", " please"])
     if label == "unsupported":
         if rng.random() < 0.55:
             t = rng.choice(UNSUP)
