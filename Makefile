@@ -31,6 +31,15 @@ test: ## Unit tests (no terraform needed)
 test-integration: ## Plan every stack in a temp dir (needs terraform)
 	cd api && uv run pytest -m integration
 
+eval: ## Offline eval suite with threshold gate (no key needed)
+	cd api && uv run python -m infrapilot.evals.run
+
+eval-live: ## Eval against the real LLM (needs a provider key)
+	cd api && uv run python -m infrapilot.evals.run --mode live
+
+eval-judge: ## Validate the summary judge against hand labels (needs a key)
+	cd api && uv run python -m infrapilot.evals.judge
+
 lint: ## Lint and format-check everything
 	cd api && uv run ruff check . && uv run ruff format --check .
 	terraform fmt -check -recursive infra

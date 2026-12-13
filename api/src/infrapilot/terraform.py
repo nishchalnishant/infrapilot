@@ -5,13 +5,19 @@ or tfvars, and the saved plan file stays next to the code it was made from (appl
 in milestone 3 applies exactly that plan, not a fresh one).
 """
 
+import contextlib
 import json
 import os
 import shutil
+import signal
 import subprocess
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
+
+from infrapilot.reliability import retry
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INFRA_DIR = REPO_ROOT / "infra"
@@ -19,6 +25,14 @@ INFRA_DIR = REPO_ROOT / "infra"
 
 class TerraformError(RuntimeError):
     pass
+
+
+class TerraformTimeoutError(TerraformError):
+    pass
+
+
+class TerraformCommandError(TerraformError):
+    """terraform ran and exited non-zero."""
 
 
 @dataclass(frozen=True)
@@ -55,7 +69,11 @@ class TerraformRunner:
         timeout_s: float = 300.0,
         plugin_cache_dir: str | None = None,
         infra_dir: Path = INFRA_DIR,
+        init_retries: int = 2,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
+        self.init_retries = init_retries
+        self._sleep = sleep
         self.terraform_bin = terraform_bin
         self.timeout_s = timeout_s
         self.plugin_cache_dir = plugin_cache_dir
@@ -67,21 +85,31 @@ class TerraformRunner:
             Path(self.plugin_cache_dir).mkdir(parents=True, exist_ok=True)
             env["TF_PLUGIN_CACHE_DIR"] = self.plugin_cache_dir
         try:
-            proc = subprocess.run(  # noqa: S603 - argv list, no shell; binary comes from settings
+            # Own process group, so a timeout can kill terraform *and* its provider
+            # plugins; `subprocess.run(timeout=)` only kills the direct child.
+            proc = subprocess.Popen(  # noqa: S603 - argv list, no shell; binary from settings
                 [self.terraform_bin, *args],
                 cwd=cwd,
                 env=env,
-                capture_output=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
                 text=True,
-                timeout=self.timeout_s,
+                start_new_session=True,
             )
-        except subprocess.TimeoutExpired as e:
-            raise TerraformError(f"terraform {args[0]} timed out after {self.timeout_s}s") from e
         except FileNotFoundError as e:
             raise TerraformError(f"terraform binary not found: {self.terraform_bin}") from e
+        try:
+            stdout, stderr = proc.communicate(timeout=self.timeout_s)
+        except subprocess.TimeoutExpired as e:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.communicate()
+            raise TerraformTimeoutError(
+                f"terraform {args[0]} timed out after {self.timeout_s}s"
+            ) from e
         if proc.returncode != 0:
-            raise TerraformError(f"terraform {args[0]} failed:\n{proc.stderr[-2000:]}")
-        return proc.stdout
+            raise TerraformCommandError(f"terraform {args[0]} failed:\n{stderr[-2000:]}")
+        return stdout
 
     def plan(self, stack: str, tfvars: dict[str, Any], workdir: Path) -> PlanSummary:
         return summarise_plan(self.plan_json(stack, tfvars, workdir))
@@ -98,6 +126,15 @@ class TerraformRunner:
             raise TerraformError(f"no stack named {stack!r}")
         (stack_dir / "terraform.tfvars.json").write_text(json.dumps(tfvars, indent=2))
         flags = ["-input=false", "-no-color"]
-        self._run(["init", *flags], stack_dir)
+        # Only `init` is retried: it fetches providers over the network. A failed
+        # `plan` is a real answer (bad config), and retrying it just repeats it.
+        retry(
+            lambda: self._run(["init", *flags], stack_dir),
+            is_transient=lambda e: isinstance(e, TerraformCommandError),
+            retries=self.init_retries,
+            base_s=1.0,
+            cap_s=10.0,
+            sleep=self._sleep,
+        )
         self._run(["plan", *flags, "-out=plan.bin"], stack_dir)
         return json.loads(self._run(["show", "-json", "plan.bin"], stack_dir))

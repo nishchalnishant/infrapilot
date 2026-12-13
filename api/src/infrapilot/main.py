@@ -41,11 +41,18 @@ def default_graph_factory(settings: Settings) -> GraphFactory:
         from infrapilot.terraform import TerraformRunner
 
         return build_graph(
-            LiteLLMClient(settings.llm_model, settings.llm_timeout_s, settings.llm_num_retries),
+            LiteLLMClient(
+                settings.llm_models,
+                settings.llm_timeout_s,
+                settings.llm_num_retries,
+                backoff_base_s=settings.llm_backoff_base_s,
+                backoff_cap_s=settings.llm_backoff_cap_s,
+            ),
             TerraformRunner(
                 settings.terraform_bin,
                 settings.terraform_timeout_s,
                 settings.terraform_plugin_cache_dir,
+                init_retries=settings.terraform_init_retries,
             ),
             settings.classify_threshold,
             checkpointer=open_checkpointer(settings.checkpoint_db),
