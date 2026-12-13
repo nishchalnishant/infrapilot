@@ -18,9 +18,22 @@
 4. Why read the plan with `terraform show -json` instead of parsing `terraform plan` stdout? What's in `resource_changes[].change.actions` for a replace?
 5. The integration test copies all of `infra/` into a temp dir before planning. What concurrency and security problems does that prevent once many users submit requests at once, and what does it not protect against?
 
-## 2. Graph without ML (next)
+## 2. Graph without ML (built; learning check pending)
 
 Before starting: Claude explains the plan and waits for a go-ahead. Expected pieces: resource-type Pydantic models, a keyword stub classifier, slot extraction with structured output, validation, policy rules, tfvars renderer, a `terraform_plan` node built from the integration test, an approval interrupt with SQLite checkpoints, and unit tests per node.
+
+## 3. UI ✅ (agent-written, Nis to review)
+
+Built: `summarise` node (static price table in `pricing.py`, LLM writes only the prose, deterministic fallback), `apply` node (LocalStack-only guard, saved plan.bin, s3_bucket only) plus `cleanup`, SSE endpoints (`stream_api.py`: node_started, node_finished, question, plan_ready, done, error), cancel, `GET /requests` history, and a Next.js UI (chat with live steps, clarify form, plan viewer with Approve/Reject, history, sanitised markdown, `useEventStream` hook with abort). One Playwright test mocks the API (`make test-e2e`). ADRs 016-019.
+
+Known limits: apply is only covered with fakes (no real LocalStack run); the SSE hook and client are agent-written and unreviewed; the UI types mirror the API by hand.
+
+Questions for Nis:
+1. Why does the cost come from a static table and not the LLM, and what does the summary LLM see?
+2. `apply` refuses non-LocalStack endpoints. Where is the guard enforced, and why also in code rather than only in config?
+3. Why POST + fetch streaming instead of `EventSource`? How does the abort reach the server, and why is `POST /cancel` still needed?
+4. A client disconnects mid-run. What state is the thread left in, and how does `update_state(as_node="cleanup")` make that durable?
+5. Why is `react-markdown` without `rehype-raw` enough against injected HTML in an LLM summary? What would still be unsafe (links, images)?
 
 ## 5. Evals (built in parallel; agent-written, Nis to review)
 

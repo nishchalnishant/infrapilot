@@ -4,12 +4,12 @@ One infra request = one LangGraph thread; the request id *is* the thread id, so 
 SQLite checkpointer is the only store. Every endpoint returns the same `RequestView`:
 paused for an answer, paused for approval, or done.
 
-Plain JSON for now. Milestone 3 streams node events over SSE.
+Plain JSON here; the SSE variants live in stream_api.py (ADR 017).
 """
 
 import uuid
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from langgraph.graph.state import CompiledStateGraph
@@ -17,6 +17,8 @@ from langgraph.types import Command
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from infrapilot.reliability import RequestLocks, guarded
+from infrapilot.request_view import RequestView, build_view, thread_config
+from infrapilot.stream_api import register_stream_routes
 
 GraphFactory = Callable[[], CompiledStateGraph]
 
@@ -45,49 +47,15 @@ class Decision(BaseModel):
     approved: StrictBool
 
 
-class RequestView(BaseModel):
-    id: str
-    status: Literal["needs_answer", "needs_approval", "done", "failed"]
-    question: str | None = None
-    resource_type: str | None = None
-    resource: dict[str, Any] | None = None
-    plan: dict[str, Any] | None = None
-    violations: list[dict[str, str]] = []
-    outcome: str | None = None
-    reason: str | None = None
-    approval: str | None = None
-
-
 def make_router(get_graph: GraphFactory) -> APIRouter:
     router = APIRouter(prefix="/requests", tags=["requests"])
     locks = RequestLocks()  # ADR 030
 
     def config(request_id: str) -> dict[str, Any]:
-        return {"configurable": {"thread_id": request_id}}
+        return thread_config(request_id)
 
     def view(request_id: str) -> RequestView:
-        snapshot = get_graph().get_state(config(request_id))
-        values = snapshot.values
-        pause = snapshot.interrupts[0].value if snapshot.interrupts else None
-        status = (
-            ("failed" if snapshot.next else "done")  # next + no pause = a node crashed
-            if pause is None
-            else "needs_answer"
-            if pause["kind"] == "clarify"
-            else "needs_approval"
-        )
-        return RequestView(
-            id=request_id,
-            status=status,
-            question=pause["question"] if status == "needs_answer" else None,
-            resource_type=values.get("resource_type"),
-            resource=values.get("resource"),
-            plan=values.get("plan"),
-            violations=values.get("violations") or [],
-            outcome=values.get("outcome"),
-            reason=values.get("reason"),
-            approval=values.get("approval"),
-        )
+        return build_view(get_graph(), request_id)
 
     def view_or_404(request_id: str) -> RequestView:
         if not get_graph().get_state(config(request_id)).values:
@@ -107,7 +75,7 @@ def make_router(get_graph: GraphFactory) -> APIRouter:
 
     @router.post("", status_code=201)
     def create(body: NewRequest) -> RequestView:
-        request_id = str(uuid.uuid4())
+        request_id = str(uuid.uuid4())  # fixed before invoking: a crash leaves a retryable id
         with guarded():
             get_graph().invoke({"request": body.request}, config(request_id))
             return view(request_id)
@@ -129,4 +97,5 @@ def make_router(get_graph: GraphFactory) -> APIRouter:
         """Continue a request whose node crashed, from its last checkpoint (ADR 031)."""
         return resume(request_id, "failed", None)
 
+    register_stream_routes(router, get_graph, locks)
     return router

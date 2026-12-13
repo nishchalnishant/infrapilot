@@ -25,6 +25,9 @@ dev-api: ## Run the API with reload on :8000
 dev-ui: ## Run the UI dev server on :3001
 	cd ui && npm run dev
 
+test-e2e: ## Playwright approve-flow test (API mocked)
+	cd ui && npx playwright install chromium && npm run test:e2e
+
 test: ## Unit tests (no terraform needed)
 	cd api && uv run pytest -m "not integration"
 
@@ -66,7 +69,7 @@ langfuse-up: ## Start self-hosted Langfuse on :3000 from its upstream compose fi
 langfuse-down: ## Stop Langfuse
 	docker compose -p langfuse -f $(LANGFUSE_DIR)/docker-compose.yml down
 
-.PHONY: eval-model help install up down dev-api dev-ui test test-integration lint fmt plan langfuse-up langfuse-down ml-install data train export eval-intent eval-intent-llm test-ml
+.PHONY: eval-model help install up down dev-api dev-ui test test-e2e test-integration lint fmt plan langfuse-up langfuse-down ml-install data train export eval-intent eval-intent-llm test-ml
 
 ml-install: ## Install the ML environment (torch, transformers; kept out of the API)
 	cd ml && uv sync

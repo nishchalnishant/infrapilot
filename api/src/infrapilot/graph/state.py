@@ -17,6 +17,8 @@ class Outcome(StrEnum):
     PLAN = "plan"
     CLARIFY = "clarify"
     REJECT = "reject"
+    APPLIED = "applied"
+    CANCELLED = "cancelled"
     ERROR = "error"  # infrastructure failure (Terraform crashed, timed out), not a user problem
 
 
@@ -51,6 +53,14 @@ class GraphState(TypedDict, total=False):
     tfvars: dict[str, Any]
     workdir: str
     plan: dict[str, Any]
+
+    # Set by summarise: plain-English text (LLM, or a deterministic fallback) and the
+    # monthly cost from the static price table (None if the type/size isn't priced).
+    summary: str
+    cost_usd_month: float | None
+
+    # Set by apply, so a re-run of the node never applies twice.
+    applied: bool
 
     # Set by await_approval from the human's decision. Fail closed: anything but an
     # explicit approval is a rejection.

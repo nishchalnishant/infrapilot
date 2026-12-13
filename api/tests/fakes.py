@@ -24,11 +24,15 @@ class FakeLLM:
 class FakeRunner:
     """Returns a canned PlanSummary (or raises) and records calls. Satisfies PlanRunner."""
 
-    def __init__(self, summary=None, error: Exception | None = None) -> None:
+    def __init__(
+        self, summary=None, error: Exception | None = None, apply_error: Exception | None = None
+    ) -> None:
         from infrapilot.terraform import PlanSummary
 
         self.summary = summary or PlanSummary(1, 0, 0, [])
         self.error = error
+        self.apply_error = apply_error
+        self.apply_calls: list[dict[str, Any]] = []
         self.calls: list[dict[str, Any]] = []
 
     def plan(self, stack, tfvars, workdir):
@@ -36,3 +40,9 @@ class FakeRunner:
         if self.error:
             raise self.error
         return self.summary
+
+    def apply(self, stack, workdir):
+        self.apply_calls.append({"stack": stack, "workdir": workdir})
+        if self.apply_error:
+            raise self.apply_error
+        return "Apply complete!"

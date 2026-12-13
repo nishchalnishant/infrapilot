@@ -52,6 +52,7 @@ def default_graph_factory(settings: Settings) -> GraphFactory:
                 settings.terraform_bin,
                 settings.terraform_timeout_s,
                 settings.terraform_plugin_cache_dir,
+                localstack_url=settings.localstack_url,
                 init_retries=settings.terraform_init_retries,
             ),
             settings.classify_threshold,
