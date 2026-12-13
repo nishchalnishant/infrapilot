@@ -96,6 +96,7 @@ make langfuse-up              # optional, Langfuse on :3000 (LANGFUSE_INIT_* in 
 | [035](docs/decisions/035-trace-id-derived-from-request-id.md) | Trace id is the request id: no extra mapping to store |
 | [036](docs/decisions/036-e2e-job-in-ci.md) | Playwright approve/retry test as its own CI job |
 | [037](docs/decisions/037-extraction-shape-for-live-llms.md) | Tags as key/value pairs for the LLM, team normalised in code, separate live thresholds |
+| [038](docs/decisions/038-publish-intent-model-as-release-asset.md) | Intent model published as a release asset; `make fetch-model`; CI gates it |
 
 ## Classifier results
 
@@ -118,7 +119,7 @@ Independent check on the 202-case eval suite (`make eval` vs `make eval-model`):
 
 The fine-tuned model beats the few-shot LLM by 5.9 points of accuracy at 1/13 of the p50 latency, with no per-request API cost (`make eval-intent-llm`, `ml/reports/llm_baseline.json`).
 
-The two tables measure different things: the test split is templated and paraphrase-heavy (stub 0.367), while the eval suite is mostly keyword-bearing realistic requests (stub 0.9455), so the stub looks strong there. The first retrain lost to the stub on the eval suite (0.906) because multi-resource and vague requests got a confident single label; adding an explicit `ambiguous` class fixed that ([ADR 020 addendum](docs/decisions/020-intent-classifier-protocol-and-fallback.md)). Train/eval overlap is guarded by a test. The ONNX figures were measured on the author's machine; `ml/artifacts` is not committed, so rerun `make train export eval-intent` to reproduce.
+The two tables measure different things: the test split is templated and paraphrase-heavy (stub 0.367), while the eval suite is mostly keyword-bearing realistic requests (stub 0.9455), so the stub looks strong there. The first retrain lost to the stub on the eval suite (0.906) because multi-resource and vague requests got a confident single label; adding an explicit `ambiguous` class fixed that ([ADR 020 addendum](docs/decisions/020-intent-classifier-protocol-and-fallback.md)). Train/eval overlap is guarded by a test. The ONNX figures were measured on the author's machine. The model is published as the GitHub release `intent-model-v1`: `make fetch-model` downloads it (SHA-256 checked) and `make eval-model` reproduces the second table. Retraining with `make train export eval-intent` (seed 13) gives the same test accuracy. CI fetches the model and gates it alongside the stub ([ADR 038](docs/decisions/038-publish-intent-model-as-release-asset.md)).
 
 ## Eval results (`make eval`, keyword stub, offline replay)
 
