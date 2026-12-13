@@ -19,6 +19,7 @@ from typing import Any, Protocol
 from urllib.parse import urlparse
 
 from infrapilot.reliability import retry
+from infrapilot.telemetry import span
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INFRA_DIR = REPO_ROOT / "infra"
@@ -99,6 +100,16 @@ class TerraformRunner:
         self.infra_dir = infra_dir
 
     def _run(self, args: list[str], cwd: Path, extra_env: dict[str, str] | None = None) -> str:
+        with span(f"terraform.{args[0]}") as sp:
+            try:
+                return self._run_untraced(args, cwd, extra_env)
+            except TerraformCommandError:
+                sp.set_attribute("terraform.failed", True)
+                raise
+
+    def _run_untraced(
+        self, args: list[str], cwd: Path, extra_env: dict[str, str] | None = None
+    ) -> str:
         env = {**os.environ, "TF_IN_AUTOMATION": "1", **(extra_env or {})}
         if self.plugin_cache_dir:
             Path(self.plugin_cache_dir).mkdir(parents=True, exist_ok=True)

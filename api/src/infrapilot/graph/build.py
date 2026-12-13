@@ -24,6 +24,7 @@ from infrapilot.graph.summarise import make_summarise
 from infrapilot.graph.validate import validate
 from infrapilot.intent import IntentClassifier
 from infrapilot.llm import LLMClient
+from infrapilot.telemetry import TracedLLM, instrument_node
 from infrapilot.terraform import PlanRunner
 
 
@@ -76,17 +77,22 @@ def build_graph(
     intent: IntentClassifier | None = None,
 ) -> CompiledStateGraph:
     g = StateGraph(GraphState)
-    g.add_node("classify", classify if intent is None else make_classify(intent, threshold))
-    g.add_node("extract_slots", make_extract_slots(llm))
-    g.add_node("validate", validate)
-    g.add_node("policy_check", policy_check)
-    g.add_node("render_tfvars", render_tfvars)
-    g.add_node("terraform_plan", make_terraform_plan(runner, work_root))
-    g.add_node("clarify", clarify)
-    g.add_node("summarise", make_summarise(llm))
-    g.add_node("await_approval", await_approval)
-    g.add_node("apply", make_apply(runner))
-    g.add_node("cleanup", make_cleanup(work_root))
+    llm = TracedLLM(llm)  # one llm.complete span per call (ADR 032)
+
+    def add_node(name: str, fn) -> None:
+        g.add_node(name, instrument_node(name, fn))  # one node.<name> span each
+
+    add_node("classify", classify if intent is None else make_classify(intent, threshold))
+    add_node("extract_slots", make_extract_slots(llm))
+    add_node("validate", validate)
+    add_node("policy_check", policy_check)
+    add_node("render_tfvars", render_tfvars)
+    add_node("terraform_plan", make_terraform_plan(runner, work_root))
+    add_node("clarify", clarify)
+    add_node("summarise", make_summarise(llm))
+    add_node("await_approval", await_approval)
+    add_node("apply", make_apply(runner))
+    add_node("cleanup", make_cleanup(work_root))
 
     g.add_edge(START, "classify")
     g.add_conditional_edges(

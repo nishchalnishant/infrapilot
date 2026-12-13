@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from infrapilot.reliability import RequestLocks, guarded
 from infrapilot.request_view import RequestView, build_view, thread_config
 from infrapilot.stream_api import register_stream_routes
+from infrapilot.telemetry import annotate_view, request_span
 
 GraphFactory = Callable[[], CompiledStateGraph]
 
@@ -68,17 +69,23 @@ def make_router(get_graph: GraphFactory) -> APIRouter:
             if current.status != expected:
                 raise HTTPException(409, f"Request is {current.status}, not {expected}.")
             # `None` input = continue from the last checkpoint (crashed node), not a resume.
-            get_graph().invoke(
-                None if expected == "failed" else Command(resume=value), config(request_id)
-            )
-            return view(request_id)
+            with request_span(request_id, f"request.{expected}") as sp:
+                get_graph().invoke(
+                    None if expected == "failed" else Command(resume=value), config(request_id)
+                )
+                v = view(request_id)
+                annotate_view(sp, v)
+            return v
 
     @router.post("", status_code=201)
     def create(body: NewRequest) -> RequestView:
         request_id = str(uuid.uuid4())  # fixed before invoking: a crash leaves a retryable id
         with guarded():
-            get_graph().invoke({"request": body.request}, config(request_id))
-            return view(request_id)
+            with request_span(request_id, "request.create") as sp:
+                get_graph().invoke({"request": body.request}, config(request_id))
+                v = view(request_id)
+                annotate_view(sp, v)
+            return v
 
     @router.get("/{request_id}")
     def get(request_id: str) -> RequestView:

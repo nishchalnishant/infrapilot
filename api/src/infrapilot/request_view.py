@@ -5,6 +5,8 @@ from typing import Any, Literal
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
 
+from infrapilot.telemetry import request_id_to_trace_id
+
 
 class RequestView(BaseModel):
     id: str
@@ -20,6 +22,8 @@ class RequestView(BaseModel):
     outcome: str | None = None
     reason: str | None = None
     approval: str | None = None
+    # Same value as the OTel trace id (request id without dashes), for the history page.
+    trace_id: str = ""
 
 
 def thread_config(request_id: str) -> dict[str, Any]:
@@ -51,4 +55,5 @@ def build_view(graph: CompiledStateGraph, request_id: str) -> RequestView:
         outcome=values.get("outcome"),
         reason=values.get("reason"),
         approval=values.get("approval"),
+        trace_id=format(request_id_to_trace_id(request_id), "032x"),
     )

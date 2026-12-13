@@ -6,6 +6,7 @@ sync, so each step of `graph.stream` runs in a worker thread and the async gener
 checks for a client disconnect or a cancel flag between nodes.
 """
 
+import contextlib
 import json
 import threading
 import uuid
@@ -23,6 +24,7 @@ from infrapilot.graph.apply import remove_workdir
 from infrapilot.graph.state import Outcome
 from infrapilot.reliability import RequestLocks, map_error
 from infrapilot.request_view import RequestView, build_view, thread_config
+from infrapilot.telemetry import annotate_view, request_span
 
 GraphFactory = Callable[[], CompiledStateGraph]
 HISTORY_LIMIT = 50
@@ -62,6 +64,21 @@ def _steps(graph: CompiledStateGraph, request_id: str, payload: Any) -> Iterator
 
 
 async def event_stream(
+    http: Request,
+    graph: CompiledStateGraph,
+    request_id: str,
+    payload: Any,
+    lock: "threading.Lock | None" = None,
+) -> AsyncIterator[str]:
+    """One request span around the whole stream; worker threads inherit it (ADR 035)."""
+    with request_span(request_id, "request.stream") as sp:
+        async for chunk in _event_stream(http, graph, request_id, payload, lock):
+            yield chunk
+        with contextlib.suppress(Exception):  # tracing never breaks the stream
+            annotate_view(sp, build_view(graph, request_id))
+
+
+async def _event_stream(
     http: Request,
     graph: CompiledStateGraph,
     request_id: str,

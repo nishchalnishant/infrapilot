@@ -18,6 +18,7 @@ from typing import Any, Protocol
 import litellm
 
 from infrapilot.reliability import LLMTimeoutError, LLMUnavailableError, retry
+from infrapilot.telemetry import provider_of, record_llm_usage
 
 
 class LLMClient(Protocol):
@@ -81,6 +82,19 @@ class LiteLLMClient:
             # We retry ourselves (with jitter, per model); LiteLLM retrying too would
             # multiply attempts and hide them from the fallback logic.
             num_retries=0,
+        )
+        usage = getattr(response, "usage", None)
+        try:
+            cost = litellm.completion_cost(completion_response=response)
+        except Exception:  # noqa: BLE001 - unknown model in the price table
+            cost = None
+        record_llm_usage(
+            model=model,
+            provider=provider_of(model),
+            input_tokens=getattr(usage, "prompt_tokens", 0),
+            output_tokens=getattr(usage, "completion_tokens", 0),
+            cost_usd=cost,
+            fallback_attempt=self.models.index(model),
         )
         parsed = json.loads(response.choices[0].message.content)
         if not isinstance(parsed, dict):
