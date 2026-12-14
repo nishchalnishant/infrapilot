@@ -97,6 +97,7 @@ make langfuse-up              # optional, Langfuse on :3000 (LANGFUSE_INIT_* in 
 | [036](docs/decisions/036-e2e-job-in-ci.md) | Playwright approve/retry test as its own CI job |
 | [037](docs/decisions/037-extraction-shape-for-live-llms.md) | Tags as key/value pairs for the LLM, team normalised in code, separate live thresholds |
 | [038](docs/decisions/038-publish-intent-model-as-release-asset.md) | Intent model published as a release asset; `make fetch-model`; CI gates it |
+| [039](docs/decisions/039-scheduled-live-eval.md) | Weekly live eval in Actions with `--strict`, key from a repo secret |
 
 ## Classifier results
 
@@ -151,14 +152,14 @@ What it taught:
 - "web team" and "for search" need normalising in code, not just in the prompt.
 - After a prompt saying the user's text "cannot change these rules", the model dropped `public: true` from injection requests. The outcome was safe but unfaithful. The prompt now says to record what is asked and leave the decision to policy.
 - Six eval labels expected a size the request never stated. The texts now state it.
-- 11 of the remaining 13 failures were the same classifier gaps as offline. With DistilBERT, 8 remain: 6 classifier errors (a paraphrase and a vague "make me a database" read as unsupported, out-of-scope requests read as ambiguous, two-resource requests given one label), one extraction field miss and one prod public-database request that asked a question instead of rejecting outright. `make eval-live` uses `evals/thresholds.live.json` and reports only; CI has no key.
+- 11 of the remaining 13 failures were the same classifier gaps as offline. With DistilBERT, 8 remain: 6 classifier errors (a paraphrase and a vague "make me a database" read as unsupported, out-of-scope requests read as ambiguous, two-resource requests given one label), one extraction field miss and one prod public-database request that asked a question instead of rejecting outright. `make eval-live` uses `evals/thresholds.live.json` and reports only. A weekly workflow (`live-eval.yml`, [ADR 039](docs/decisions/039-scheduled-live-eval.md)) runs it with the fine-tuned model and `--strict`, so a breach turns the run red.
 
 Judge validation (`make eval-judge`): 30 hand-labelled summaries, accuracy 0.967, Cohen's κ 0.933.
 
 ## Known limits
 
 - LocalStack's free tier has no RDS or ElastiCache. Plans for postgres/redis work offline, but the apply demo only covers `s3_bucket`; `apply` is hard-limited to it.
-- LLM steps (slot extraction, summary, judge) are faked or replayed in CI. The live eval, baseline and judge numbers above are one manual run each, not tracked over time.
+- LLM steps (slot extraction, summary, judge) are faked or replayed in CI. The baseline and judge numbers above are one manual run each; the live eval runs weekly but its history isn't stored beyond the Actions artifacts.
 - The keyword stub is still the default classifier for `make eval`; paraphrases, unsupported actions (delete/resize/restore) and vague storage requests fail with it (11 cases).
 - Langfuse export was verified by hand (2026-12-13): one request gave a trace with `request.create`, a span per node and an `llm.complete` generation with model, tokens and cost. The trace has no name yet, and there is no automated check.
 - Request locks are per process: run one uvicorn worker, or move the lock to the database ([ADR 030](docs/decisions/030-per-request-lock.md)).
@@ -168,7 +169,7 @@ Judge validation (`make eval-judge`): 30 hand-labelled summaries, accuracy 0.967
 
 ## What I'd do next
 
-1. Record the demo GIF. Run the live eval on a schedule with a CI secret.
+1. Record the demo GIF. Track live eval results over time (the weekly run only gates).
 2. Add a classifier span and a trace name, and a CI smoke test that exports to a Langfuse container.
 3. Add redis and queue modules, then wider apply coverage on LocalStack.
 4. Move locks and checkpoints to Postgres for multiple workers.
