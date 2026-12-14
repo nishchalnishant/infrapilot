@@ -31,8 +31,7 @@ Before starting: Claude explains the plan and waits for a go-ahead. Expected pie
 - `ui/app/metrics/page.tsx` showing those numbers.
 
 **Limits**
-- Langfuse export verified by hand on 2026-12-13: `request.create` root, one span per node, `llm.complete` generation with model, tokens and cost. No classifier span; trace name empty.
-- No classifier span yet (`telemetry.span` is ready for M4).
+- Langfuse export verified by hand on 2026-12-13: `request.create` root, one span per node, `llm.complete` generation with model, tokens and cost. Since 2026-12-14 traces are named `infrapilot.request` and include a `classifier.predict` span.
 - Metrics store is single-process SQLite; no retention or rollups.
 
 **Learning check**

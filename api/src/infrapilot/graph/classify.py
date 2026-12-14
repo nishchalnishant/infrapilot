@@ -7,6 +7,7 @@ import re
 from infrapilot.graph.state import GraphState, Outcome
 from infrapilot.intent import IntentClassifier
 from infrapilot.resources import ResourceType
+from infrapilot.telemetry import span
 
 KEYWORDS: dict[ResourceType, tuple[str, ...]] = {
     ResourceType.POSTGRES: ("postgres", "postgresql", "psql", "rds", "database", "db"),
@@ -25,6 +26,14 @@ _PATTERNS = {
 
 
 def score(text: str) -> tuple[ResourceType | None, float]:
+    with span("classifier.predict", **{"infrapilot.classifier": "keyword"}) as s:
+        rt, conf = _score(text)
+        s.set_attribute("infrapilot.intent_label", rt.value if rt else "unsupported")
+        s.set_attribute("infrapilot.intent_confidence", conf)
+        return rt, conf
+
+
+def _score(text: str) -> tuple[ResourceType | None, float]:
     lowered = text.lower()
     hits = {rt: len(p.findall(lowered)) for rt, p in _PATTERNS.items()}
     matched = {rt: n for rt, n in hits.items() if n}
@@ -65,7 +74,10 @@ def make_classify(intent: IntentClassifier | None, threshold: float = 0.7):
         return classify
 
     def predict(text: str) -> tuple[ResourceType | None, str, float]:
-        label, conf = intent.predict(text)
+        with span("classifier.predict", **{"infrapilot.classifier": "onnx"}) as s:
+            label, conf = intent.predict(text)
+            s.set_attribute("infrapilot.intent_label", label)
+            s.set_attribute("infrapilot.intent_confidence", conf)
         if label == "ambiguous":
             # Several resources or too vague: report zero confidence so the graph asks which
             # one. The type is a placeholder that the clarifying answer overwrites (ADR 020).

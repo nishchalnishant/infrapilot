@@ -161,7 +161,7 @@ Judge validation (`make eval-judge`): 30 hand-labelled summaries, accuracy 0.967
 - LocalStack's free tier has no RDS or ElastiCache. Plans for postgres/redis work offline, but the apply demo only covers `s3_bucket`; `apply` is hard-limited to it.
 - LLM steps (slot extraction, summary, judge) are faked or replayed in CI. The baseline and judge numbers above are one manual run each; the live eval runs weekly but its history isn't stored beyond the Actions artifacts.
 - The keyword stub is still the default classifier for `make eval`; paraphrases, unsupported actions (delete/resize/restore) and vague storage requests fail with it (11 cases).
-- Langfuse export was verified by hand (2026-12-13): one request gave a trace with `request.create`, a span per node and an `llm.complete` generation with model, tokens and cost. The trace has no name yet, and there is no automated check.
+- Langfuse export was verified by hand (2026-12-13): one request gave a trace with `request.create`, a span per node and an `llm.complete` generation with model, tokens and cost. Since 2026-12-14 every trace is named `infrapilot.request` and has a `classifier.predict` span (classifier kind, label, confidence) under `node.classify`; checked again against local Langfuse. There is still no automated export check in CI.
 - Request locks are per process: run one uvicorn worker, or move the lock to the database ([ADR 030](docs/decisions/030-per-request-lock.md)).
 - Metrics are single-process SQLite with no retention or rollups.
 - Apply is only exercised with fakes in tests, not against a running LocalStack.
@@ -170,7 +170,7 @@ Judge validation (`make eval-judge`): 30 hand-labelled summaries, accuracy 0.967
 ## What I'd do next
 
 1. Record the demo GIF. Track live eval results over time (the weekly run only gates).
-2. Add a classifier span and a trace name, and a CI smoke test that exports to a Langfuse container.
+2. Add a CI smoke test that exports one trace to a Langfuse container and reads it back.
 3. Add redis and queue modules, then wider apply coverage on LocalStack.
 4. Move locks and checkpoints to Postgres for multiple workers.
 5. Revisit OPA if policy rules grow beyond a handful.

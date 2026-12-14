@@ -1,5 +1,11 @@
 # Notes for the next session
 
+## 2026-12-14: Langfuse trace name and classifier span
+- `request_span` sets `langfuse.trace.name = infrapilot.request` on every root span (create, stream, approve), so the trace name no longer depends on which root arrives first.
+- `classifier.predict` span around both the keyword stub and the ONNX model, with `infrapilot.classifier`, `intent_label`, `intent_confidence`. Two tests in `test_observability.py`.
+- Verified against local Langfuse: trace named, classifier span present.
+- Next: redis and queue Terraform modules; then an s3_bucket apply against LocalStack.
+
 ## 2026-12-13: Weekly live eval (ADR 039)
 - `.github/workflows/live-eval.yml`: Mondays 03:30 UTC plus manual dispatch; fetches the model and runs `--mode live --classifier model --strict`. Results go to the job summary and an artifact.
 - New `--strict` flag on `evals.run`: in live mode a missing key or breached threshold exits 1. Test added.
