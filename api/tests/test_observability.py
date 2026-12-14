@@ -226,3 +226,37 @@ def test_litellm_client_reports_usage(monkeypatch):
     assert a["gen_ai.usage.input_tokens"] == 7
     assert a["infrapilot.cost_usd"] == 0.001
     assert a["gen_ai.system"] == "gemini"
+
+
+def test_trace_has_a_fixed_name_and_a_classifier_span(tmp_path):
+    client, _, spans = make_client(tmp_path)
+    body = client.post("/requests", json={"request": REQUEST}).json()
+    client.post(f"/requests/{body['id']}/approve", json={"approved": True})
+    finished = spans.get_finished_spans()
+
+    roots = [s for s in finished if s.name.startswith("request.")]
+    assert len(roots) >= 2
+    assert {s.attributes["langfuse.trace.name"] for s in roots} == {telemetry.TRACE_NAME}
+
+    node = next(s for s in finished if s.name == "node.classify")
+    clf = next(s for s in finished if s.name == "classifier.predict")
+    assert clf.parent.span_id == node.context.span_id
+    assert clf.attributes["infrapilot.classifier"] == "keyword"
+    assert clf.attributes["infrapilot.intent_label"] == "postgres"
+    assert clf.attributes["infrapilot.intent_confidence"] == 0.9
+
+
+def test_model_classifier_gets_its_own_span(tmp_path):
+    from infrapilot.graph.classify import make_classify
+
+    class FakeIntent:
+        def predict(self, text):
+            return "postgres", 0.97
+
+    spans = InMemorySpanExporter()
+    telemetry.add_exporter(spans)
+    out = make_classify(FakeIntent())({"request": REQUEST})
+    assert out["confidence"] == 0.97
+    clf = next(s for s in spans.get_finished_spans() if s.name == "classifier.predict")
+    assert clf.attributes["infrapilot.classifier"] == "onnx"
+    assert clf.attributes["infrapilot.intent_label"] == "postgres"

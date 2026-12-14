@@ -30,6 +30,7 @@ from opentelemetry.trace import NonRecordingSpan, SpanContext, Status, StatusCod
 log = logging.getLogger("infrapilot.telemetry")
 
 _provider: TracerProvider = TracerProvider()
+TRACE_NAME = "infrapilot.request"
 
 
 def tracer() -> trace.Tracer:
@@ -107,6 +108,9 @@ def request_span(request_id: str, name: str) -> Iterator[trace.Span]:
     )
     with tracer().start_as_current_span(name, context=parent) as span:
         span.set_attribute("infrapilot.request_id", request_id)
+        # Several root spans share one trace (create, stream, approve); without a fixed
+        # name Langfuse labels the trace after whichever arrives first.
+        span.set_attribute("langfuse.trace.name", TRACE_NAME)
         try:
             yield span
         except Exception as e:
